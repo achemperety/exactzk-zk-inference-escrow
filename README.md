@@ -113,7 +113,7 @@ In plain words:
 | `measurements/` | One folder per measurement, each with its method and raw results; `experimental/` holds variants with new keys, none canonical. All figures together: `MEASUREMENTS.md` |
 | `clients/` | `clients/ts`: the client package and the quickstart. `clients/python`: server middleware. `clients/e2e`: the two against each other on a local node |
 | `x402/` | A minimal x402 v2 server and clients, the native contracts' own wire format and x402's own `auth-capture` client, run end to end on a local node |
-| `docs/` | The points agreed in the x402 discussion, deployment notes, and where the ERC texts and their reference code differ |
+| `docs/` | The points agreed in the x402 discussion, deployment notes, where the ERC texts and their reference code differ, and a note on the ERC-8004 Validation Registry's request keys, with a reproduction that runs in the registry's own repository |
 | `deployments/` | The Base Sepolia deployment: addresses, verifier ids, the quickstart's payee |
 | `script/` | The testnet deployment script, and the local chain state for the x402 run |
 | `scripts/` | `verify_entry.py` and `reference_case.py` (above); `hygiene_scan.sh` (no address, key or endpoint enters the tree); `fetch_srs.sh` (the two reference strings, checked by hash); `deploy.sh` and `check_deployment.py`; live checks of the ERC-8004 registries and x402's escrow against their pinned source |

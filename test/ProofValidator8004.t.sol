@@ -260,16 +260,25 @@ contract ProofValidator8004Test is StandardsBase {
         assertEq(r, 100, "the matching arguments answer it");
     }
 
-    function test_a_request_recorded_for_another_agent_is_not_answered() public {
-        // The registry has recorded another agent for a hash that commits to this one.
+    function test_a_request_copied_to_another_agent_is_not_answered() public {
+        // The owner of agent 0 copies agent 1's request hash (say from the mempool) and opens it first.
         bytes32 h = validator.requestHashOf(agentId, soloId, commitment, outputHash, "k");
         vm.prank(otherOwner);
-        validation.validationRequest(address(validator), otherAgent, "ipfs://request", h);
+        validation.validationRequest(address(validator), otherAgent, "ipfs://copied", h);
 
         vm.expectRevert(abi.encodeWithSelector(ProofValidator8004.AgentMismatch.selector, agentId, otherAgent));
         _respond(agentId, outputHash, "k");
         (uint64 count,) = validation.getSummary(otherAgent, _validators(), "");
-        assertEq(count, 0, "no answer is recorded for the other agent");
+        assertEq(count, 0, "the copier gets no answer");
+
+        // The registry keeps the hash for the copier; the real owner opens again with a new salt.
+        vm.prank(agentOwner);
+        vm.expectRevert(bytes("exists"));
+        validation.validationRequest(address(validator), agentId, "ipfs://request", h);
+        _request(agentOwner, agentId, outputHash, "k2");
+        _respond(agentId, outputHash, "k2");
+        (count,) = _summary("");
+        assertEq(count, 1, "answered under the new salt");
     }
 
     // ── Acceptance: the summary over our answers ────────────────────────────────────────────────

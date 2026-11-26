@@ -96,9 +96,9 @@ contract ProofValidator8004 {
     ) external {
         bytes32 requestHash = requestHashOf(agentId, verifierId, inputCommitment, claimedOutputHash, salt);
 
-        // The registry keys requests by hash alone and records the agent its opener named. The
-        // answer goes only to a request whose recorded agent is the agent this hash commits to.
-        // Reverts if no request has this hash.
+        // The registry keys requests by hash alone and records the agent its opener named. A
+        // request opened for another agent under this hash (for instance by copying a pending
+        // request) must not receive the answer. Reverts if no request has this hash.
         (, uint256 recordedAgent,,,,) = validationRegistry.getValidationStatus(requestHash);
         if (recordedAgent != agentId) revert AgentMismatch(agentId, recordedAgent);
 
