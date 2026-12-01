@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  BaseError, ContractFunctionRevertedError, defineChain, keccak256, parseAbi,
+  BaseError, ContractFunctionRevertedError, defineChain, keccak256, parseAbi, stringToHex,
   type Address, type Hex, type PublicClient,
 } from "viem";
 
@@ -34,7 +34,11 @@ export type Deployment = {
     Address
   > &
     // v3.0 has Halo2EzklAdapter and ProofValidator8004; v3.1 has Halo2EzklAdapterV2, its validator still to come.
-    Partial<Record<"Halo2EzklAdapter" | "Halo2EzklAdapterV2" | "ProofValidator8004", Address>>;
+    // The auth-capture policy route (ProofCapturePolicy, PolicyCaptureOperator) is not deployed on Base Sepolia;
+    // a record that has it names both (src/policy.ts).
+    Partial<
+      Record<"Halo2EzklAdapter" | "Halo2EzklAdapterV2" | "ProofValidator8004" | "ProofCapturePolicy" | "PolicyCaptureOperator", Address>
+    >;
   verifierIds: { solo: Hex; k8: Hex };
 };
 
@@ -44,6 +48,19 @@ export function loadDeployment(repoRoot: string, name = "base-sepolia-v3.1"): De
 }
 
 const ENTRY = "(address adapter, uint32 lanes, uint32 outputSize, uint32 verifyGas, address target, bytes32 adapterCodeHash, bytes32 targetCodeHash, bytes32 vkHash, bytes32 emptyLane)";
+const PAYMENT_INFO =
+  "struct PaymentInfo { address operator; address payer; address receiver; address token; uint120 maxAmount; uint48 preApprovalExpiry; uint48 authorizationExpiry; uint48 refundExpiry; uint16 minFeeBps; uint16 maxFeeBps; address feeReceiver; uint256 salt; }";
+const ESCROW_ERRORS = [
+  "error InvalidSender(address sender, address expected)",
+  "error ZeroAmount()",
+  "error ExceedsMaxAmount(uint256 amount, uint256 maxAmount)",
+  "error AfterPreApprovalExpiry(uint48 timestamp, uint48 expiry)",
+  "error PaymentAlreadyCollected(bytes32 paymentInfoHash)",
+  "error AfterAuthorizationExpiry(uint48 timestamp, uint48 expiry)",
+  "error InsufficientAuthorization(bytes32 paymentInfoHash, uint256 authorizedAmount, uint256 requestedAmount)",
+  "error ZeroAuthorization(bytes32 paymentInfoHash)",
+  "error BeforeAuthorizationExpiry(uint48 timestamp, uint48 expiry)",
+] as const;
 const TERMS = "(address payer, address payTo, address asset, uint256 amount, bytes32 verifierId, bytes32 inputCommitment, uint64 proveBy, bytes32 salt)";
 
 export const ABI = {
@@ -70,10 +87,59 @@ export const ABI = {
     "function balanceOf(address) view returns (uint256)",
   ]),
   escrow: parseAbi([
-    "struct PaymentInfo { address operator; address payer; address receiver; address token; uint120 maxAmount; uint48 preApprovalExpiry; uint48 authorizationExpiry; uint48 refundExpiry; uint16 minFeeBps; uint16 maxFeeBps; address feeReceiver; uint256 salt; }",
+    PAYMENT_INFO,
     "function getHash(PaymentInfo paymentInfo) view returns (bytes32)",
+    "function paymentState(bytes32 paymentInfoHash) view returns (bool hasCollectedPayment, uint120 capturableAmount, uint120 refundableAmount)",
+    "function reclaim(PaymentInfo paymentInfo)",
+    "event PaymentReclaimed(bytes32 indexed paymentInfoHash, uint256 amount)",
+    ...ESCROW_ERRORS,
+  ]),
+  /** `PolicyCaptureOperator`: the "custom" operator fixed to one reason-returning policy. */
+  policyOperator: parseAbi([
+    PAYMENT_INFO,
+    "function escrow() view returns (address)",
+    "function policy() view returns (address)",
+    "function authorize(PaymentInfo paymentInfo, uint256 amount, address tokenCollector, bytes collectorData)",
+    "function captureWithPolicy(PaymentInfo paymentInfo, bytes policyData)",
+    "function voidByReceiver(PaymentInfo paymentInfo)",
+    "event CapturedWithPolicy(bytes32 indexed paymentInfoHash, uint256 amount, bytes32 policyDataHash)",
+    "error PolicyRefused(bytes32 status)",
+    "error NotReceiver()",
+    "error PartialAuthorization(uint256 amount, uint256 maxAmount)",
+    "error PolicyRequired()",
+    "error InsufficientGasForVerifier(uint256 required, uint256 available)",
+    ...ESCROW_ERRORS,
+  ]),
+  /** `ProofCapturePolicy`: the read-only proof policy. */
+  policy: parseAbi([
+    PAYMENT_INFO,
+    "function registry() view returns (address)",
+    "function supportsInterface(bytes4 interfaceId) view returns (bool)",
+    "function saltNonce(bytes32 verifierId, bytes32 inputCommitment) pure returns (uint256)",
+    "function boundSalt(address receiverAuthorizer, address policy, bytes32 verifierId, bytes32 inputCommitment) pure returns (uint256)",
+    "function captureStatus(PaymentInfo paymentInfo, uint256 amount, uint256 feeAmount, address feeReceiver, bytes policyData) view returns (bytes32)",
+    "function chargeStatus(PaymentInfo paymentInfo, uint256 amount, uint256 feeAmount, address feeReceiver, bytes policyData) view returns (bytes32)",
   ]),
 };
+
+/** A status word of the auth-capture policy profile: a short ASCII name, left-aligned in 32 bytes. */
+export const statusWord = (name: string): Hex => stringToHex(name, { size: 32 });
+
+/** The profile's status words and their `errorReason` (`auth_capture_policy_evm.md`, "Status words"). `Authorized`
+ * has no reason; every other word, zero included, is `policy_denied`. */
+export const POLICY_STATUS_REASONS: Record<string, string> = {
+  ProofInvalid: "invalid_auth_capture_evm_proof_invalid",
+  VerifierUnavailable: "invalid_auth_capture_evm_verifier_unavailable",
+  Denied: "invalid_auth_capture_evm_policy_denied",
+};
+
+/** The `errorReason` for a `PolicyRefused(status)` word: never `proof_invalid` for a word the table does not name. */
+export function statusReason(status: Hex): string {
+  for (const [name, reason] of Object.entries(POLICY_STATUS_REASONS)) {
+    if (status.toLowerCase() === statusWord(name).toLowerCase()) return reason;
+  }
+  return "invalid_auth_capture_evm_policy_denied";
+}
 
 /** The agreed `errorReason` for each contract error; the first two are the distinct pair of rule 2, named
  * as the specification names them (`auth_capture_policy_evm.md`, "Status words"). */
@@ -94,6 +160,7 @@ export function reasonOf(err: unknown): string | undefined {
   const revert = err.walk(e => e instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
   if (!revert) return undefined;
   const name = revert.data?.errorName;
+  if (name === "PolicyRefused") return statusReason(revert.data!.args![0] as Hex);
   if (name && ERROR_REASONS[name]) return ERROR_REASONS[name];
   return `invalid_proof_gated_evm_reverted${name ? `_${name}` : revert.reason ? `: ${revert.reason}` : ""}`;
 }

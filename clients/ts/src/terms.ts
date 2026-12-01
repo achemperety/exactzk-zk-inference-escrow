@@ -6,6 +6,8 @@
  *   chain id and `SoloSettlement` (`paymentRequestId` / `escrowRequestId`).
  * - "auth-capture" (x402's scheme) with `AuthCaptureProofOperator`: x402's payload, whose salt binds
  *   `receiverAuthorizer = termsAuthorizer(verifierId, inputCommitment)`.
+ * - "auth-capture" with `PolicyCaptureOperator` (the policy route, src/policy.ts): the salt binds the terms
+ *   through the client's salt nonce, `proofSaltNonce(verifierId, inputCommitment)`.
  */
 import { encodeAbiParameters, keccak256, toBytes, toHex, type Address, type Hex } from "viem";
 
@@ -74,6 +76,14 @@ export function termsAuthorizer(verifierId: Hex, inputCommitment: Hex): Address 
     encodeAbiParameters([{ type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }], [PROOF_TERMS_TYPEHASH, verifierId, inputCommitment]),
   );
   return `0x${h.slice(-40)}` as Address;
+}
+
+/** The salt nonce a proof-aware client contributes for these terms (`ProofCapturePolicy.saltNonce`): the policy
+ * route binds the terms through the salt, not through `receiverAuthorizer`. */
+export function proofSaltNonce(verifierId: Hex, inputCommitment: Hex): Hex {
+  return keccak256(
+    encodeAbiParameters([{ type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }], [PROOF_TERMS_TYPEHASH, verifierId, inputCommitment]),
+  );
 }
 
 /** x402's bound `PaymentInfo.salt`. */

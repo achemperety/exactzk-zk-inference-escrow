@@ -5,7 +5,7 @@ TypeScript, Node 20 or later. One run-time dependency, `viem`; `tsx` runs the Ty
 ```
 npm ci
 npm run typecheck
-npm test                      # the checks the client makes before it signs (no chain)
+npm test                      # the checks before signing, the reason maps, the policy route's encoding (no chain)
 npm run check-commitment      # the client's commitment of the published input equals the proof's
 ```
 
@@ -33,6 +33,22 @@ After a successful answer the client does not take the server's word: it waits f
 
 Pays the deployment directly, without a server, with a proof the payer already holds (`src/direct.ts`): `SoloSettlement.settle` in one transaction, sent by the payer. Before signing it reads the verifier's entry from the registry, checks that the adapter and the verifier run the code the entry names, and checks that the contract computes the same request id for the terms as the client. The quickstart's published-proof mode is this function with `published/solo-proof.json`.
 
+## The auth-capture policy route (`src/policy.ts`)
+
+An option beside the two above: x402's `auth-capture` escrow holds the payment through `PolicyCaptureOperator`, a `"custom"` operator fixed to `ProofCapturePolicy`, and only a valid proof captures it (`specs/schemes/proof-gated/auth_capture_policy_evm.md`, "The route today"). Neither contract is deployed on Base Sepolia; a deployment record that names `ProofCapturePolicy` and `PolicyCaptureOperator` enables it.
+
+| Function | What it does |
+|---|---|
+| `checkPolicyRoute(pub, deployment)` | The operator is wired to x402's escrow and to the record's policy, the policy reads the record's registry and advertises `ICapturePolicyStatus` (`0xb5cf29ec`) |
+| `holdWithPolicy(args)` | Checks the route, the verifier's entry and its code, and that the policy computes the same bound salt; the payer signs x402's ERC-3009 authorization for a payment whose salt nonce is `proofSaltNonce(verifierId, inputCommitment)`; `authorize` places the hold (anyone may send it) |
+| `captureWithPolicy(args)` | Anyone presents `policyData(...)`. A refusal comes from the simulation, nothing is sent, and the policy's word becomes its `errorReason`: `ProofInvalid` is `invalid_auth_capture_evm_proof_invalid`, `VerifierUnavailable` is `invalid_auth_capture_evm_verifier_unavailable`, `Denied` and any other word are `invalid_auth_capture_evm_policy_denied`. A capture's output is read from the transaction's call data and checked against the operator's `CapturedWithPolicy` event |
+| `reclaimHold(pub, wallet, paymentInfo)` | From the capture deadline on, the payer takes an uncaptured hold back |
+| `heldOf(pub, paymentInfo)` | What the escrow still holds and what it has paid out |
+
+`pay()` does not take this route: no server in this repository offers it yet, and `refusal()` still refuses an operator that is not `AuthCaptureProofOperator`.
+
+`bash clients/e2e/policy-fork.sh` runs the route on a local fork of Base Sepolia (Foundry and `npm install` here; `FORK_RPC_URL`, default the public endpoint, and `FORK_BLOCK`, default 64043988, the last block of the v3.1 deployment). Circle's USDC, x402's escrow and collector and the v3.1 registry are the deployed ones; the policy and the operator are deployed on the fork only. `test/policy-fork.ts` places a hold; a tampered proof and an output the proof does not prove are refused with `invalid_auth_capture_evm_proof_invalid`, an entry that is not the registered one and a verifier whose code changed with `invalid_auth_capture_evm_verifier_unavailable`, data for other terms with `invalid_auth_capture_evm_policy_denied`, each with nothing moved; the published proof then captures the hold for the receiver, sent by a third party. A second hold is never proven: the payer cannot reclaim it before the deadline, the valid proof captures nothing from the deadline on, and the payer reclaims it. The client also refuses a record whose policy is not the operator's, a policy that does not advertise the interface, and a payment to another operator. 41 checks. The script then runs the quickstart's `policy` mode on the same fork, with a key drawn for that run.
+
 ## Files
 
 | Path | What |
@@ -41,13 +57,16 @@ Pays the deployment directly, without a server, with a proof the payer already h
 | `src/terms.ts` | Request ids, `termsAuthorizer`, x402's bound salt, the ERC-3009 signature |
 | `src/chain.ts` | The deployment record, ABIs, error-to-`errorReason` mapping, output decoding |
 | `src/pay.ts`, `src/direct.ts` | The two ways to pay |
+| `src/policy.ts` | The auth-capture policy route: hold, capture with a proof, reclaim |
 | `src/commitment.ts` | The input commitment (EZKL's hashed/public input visibility) for live mode |
-| `bin/quickstart.ts` | The quickstart (`../../quickstart.sh`) |
+| `bin/quickstart.ts` | The quickstart (`../../quickstart.sh`); `policy` mode takes the policy route, given a record that names it (`DEPLOYMENT_FILE`) |
 | `bin/measure.ts` | The testnet measurements of `measurements/2026-11-24-testnet/` |
 | `bin/check-commitment.ts` | The commitment check against the published proof |
 | `published/` | The stored solo and K=8 proofs with their public inputs, from `test/fixtures/` |
 | `test/refusal.test.ts` | One test per check before signing (19) |
 | `test/reasons.test.ts` | The `errorReason` the client gives a revert when it settles directly (4) |
+| `test/policy.test.ts` | The policy route without a chain: status words to `errorReason`, the salt nonce, the interface id, the policy data (9) |
+| `test/policy-fork.ts` | The policy route on a local fork of Base Sepolia (`bash clients/e2e/policy-fork.sh`) |
 | `test/e2e.ts` | Against the Python middleware on a local node (`bash clients/e2e/run.sh`) |
 
 ## The end-to-end run
