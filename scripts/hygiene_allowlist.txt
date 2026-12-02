@@ -45,7 +45,6 @@ addr 0x23618e81e3f5cdf7f54c3d65f7fbc0abf5b21e8f  # Anvil default account 8
 addr 0xa0ee7a142d267c1f36714e4a8f75612f20a79720  # Anvil default account 9
 hash 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80  # Anvil default private key 0 (public test key)
 hash 0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d  # Anvil default private key 1 (public test key)
-hash 0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9ecd4cb6bab90  # Anvil default private key 2 (public test key)
 hash 0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a  # Anvil default private key 2 (public test key)
 hash 0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6  # Anvil default private key 3 (public test key)
 hash 0x47e179ec197488593b187f80a00eb0da91f1b9d0b13f8733639f19c30a34926a  # Anvil default private key 4 (public test key)
