@@ -170,6 +170,7 @@ kw sepolia quickstart.sh  # the quickstart pays the testnet deployment
 kw sepolia clients/ts/*  # the client and quickstart for the testnet deployment; the default endpoint is the testnet's public one
 kw basescan clients/ts/*  # the testnet explorer's link to a transaction, printed by the quickstart
 kw sepolia clients/python/*  # the middleware's usage names the testnet deployment record
+kw sepolia clients/e2e/policy-fork.sh  # forks the testnet locally (its public endpoint, a block of the v3.1 deployment); sends nothing to it
 kw sepolia MEASUREMENTS.md  # names the testnet of the deployment and of the fork the USDC rows were measured on
 kw sepolia measurements/2026-11-24-testnet/README.md  # gas of transactions on the testnet; names its public endpoint
 kw sepolia measurements/2026-11-26-testnet-v3.1/README.md  # gas of transactions on the testnet; names its public endpoint

@@ -965,3 +965,25 @@ Run on 2026-11-27, restored afterwards; the suite has 9 tests and all pass on th
 | DV4 | no check that the v3.1 entries are new | 1: `test_refuses_to_run_twice` (`AlreadyRegistered` instead of the preflight message) |
 | DV5 | the solo verifier's address not compared with the registered entry | 1: `test_refuses_a_verifier_that_is_not_the_pinned_one` |
 | DV6 | the validator step does not check that the v3.1 entries exist | 1: `test_the_validator_step_refuses_a_registry_without_the_v31_entries` (`next call did not revert as expected`) |
+
+## The auth-capture policy route in the TypeScript client (`clients/ts/src/policy.ts`; `npm test` and `bash clients/e2e/policy-fork.sh`)
+
+Run on 2026-12-01, on the local branch `policy-route`. The client gains the policy route (`checkPolicyRoute`, `holdWithPolicy`, `captureWithPolicy`, `reclaimHold`), the map from a `PolicyRefused` word to its `errorReason`, and `proofSaltNonce`. `npm test` runs 32 unit tests (9 new in `test/policy.test.ts`). `clients/e2e/policy-fork.sh` forks Base Sepolia at block 64,043,988 (Circle's USDC, x402's escrow and collector, the v3.1 registry and solo entry as deployed), deploys `ProofCapturePolicy` and `PolicyCaptureOperator` on the fork only, and runs `test/policy-fork.ts` (41 checks) and then the quickstart's `policy` mode. Both pass on the clean tree.
+
+13 mutations were run, each with both suites, and each file was restored byte for byte afterwards (SHA-256 compared). All 13 were caught. PR6 and PR12 survived the first run. The checks that now catch them were added: a policy whose code differs from `ProofCapturePolicy` only in the interface id it advertises, and the capture deadline compared with the chain's time.
+
+| Id | Deliberate breakage | Unit tests that failed | Fork run |
+|---|---|---|---|
+| PR1 | `proofSaltNonce` drawn at random, as x402's stock client does | "the salt nonce and the bound salt follow the profile's derivation" | stops at `holdWithPolicy`, before anything is signed: the client's salt differs from the policy's `boundSalt` |
+| PR2 | the `VerifierUnavailable` word mapped to `proof_invalid` | "VerifierUnavailable is reported as unavailable, never as invalid", "the refusal is found inside a wrapping error" | "wrong entry -> …verifier_unavailable", "code changed -> …verifier_unavailable" |
+| PR3 | an unknown word mapped to `proof_invalid` | "an unknown word, the zero word and a near miss are policy_denied, never proof_invalid" | passes (the deployed policy answers only the four words) |
+| PR4 | `PolicyRefused` not decoded, so the reason is the generic revert | all 5 status-word tests | the 5 "… -> reason" checks |
+| PR5 | route check: the operator's policy not compared with the record | none | "the client refuses a record whose policy is not the operator's" |
+| PR6 | route check: `ICapturePolicyStatus` not required | none | "the client refuses a policy that does not advertise ICapturePolicyStatus" (survived before that check existed) |
+| PR7 | the salt bound with the policy's address (the `"policy"` type) instead of zero | none | `holdWithPolicy` throws "the policy computes another bound salt for these terms" |
+| PR8 | the policy data names a non-zero policy | "the policy data round-trips, with policy zero on the custom route" | 14 checks: every refusal and the valid capture read `Denied` |
+| PR9 | interface id: the `captureStatus` selector alone | "the ICapturePolicyStatus interface id is captureStatus ^ chargeStatus …" | "the client accepts the route" |
+| PR10 | capture: the payment's operator not compared with the record | none | "the client presents a proof only to this deployment's operator" |
+| PR11 | capture: the output taken from a corrupted copy of the caller's data, not from the transaction | none | "the output read from the capture's call data is the proof's" |
+| PR12 | hold: the capture deadline a day later than asked | none | "the capture deadline is an hour from the chain's time, by default", "the capture deadline is the 300 s asked for" (survived before those checks existed) |
+| PR13 | reclaim: the amount not read from the escrow's event | none | "the payer reclaims 1 USDC" |
