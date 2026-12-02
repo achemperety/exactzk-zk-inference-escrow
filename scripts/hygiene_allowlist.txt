@@ -191,6 +191,7 @@ hash 0x46b51e376a9156715635ec2f4ac5f6d6cd3699dcf910ae1012534c80bdbada68  # kecca
 hash 0xc12941bd560d8fed9b25a71242139c18d19ae41dc5ab57ecb925b0c3558ae197  # SHA-256 of the verifier source generated from that key
 hash 0xc876948563dd1d921da114f0ff30e8e2cee7b420e8b48f96e1fe57db6270afbe  # keccak256 of that verifier's runtime bytecode, metadata trailer removed
 kw sepolia measurements/2026-11-24-verify-entry/*  # results of comparing the testnet registry entries; they name the public endpoint read
+kw sepolia docs/erc8004-request-hash-note.md  # names the testnet whose registry runs the code described
 
 # ── Testnet transactions: the ERC-8505 test vector job (deployments/base-sepolia-erc8183-test.json) ──
 hash 0xa46f958afc0a14d8bbeeeb0540031e0a2b0d0e50338b532fb262f4f8b42649d9  # Base Sepolia transaction, ERC-8183 test job: ETH to the client

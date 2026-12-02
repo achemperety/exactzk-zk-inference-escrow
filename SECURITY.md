@@ -36,7 +36,7 @@ The pinned circuits use a structured reference string that was generated locally
 - Without a hook, the evaluator does not see the provider's deliverable. A completed job means a valid proof for the agreed circuit and input commitment; whatever the provider submitted as its deliverable is not compared with the proven output.
 - The client sets the terms and the provider cannot change them. A provider must read `terms` before working: terms naming a verifier or input it did not agree to cannot be completed, and the job then ends by forfeit or expiry.
 - The validator's "passed" says that the claimed output is what the circuit gives for the committed input. Proofs are public and do not name an agent, so any agent can obtain a "passed" for any published proof. It is evidence about a claim, not about who did the work.
-- The validator answers a request only if the agent the Validation Registry recorded for it is the agent its request hash commits to; otherwise `respond` reverts with `AgentMismatch` and nothing is written.
+- The ERC-8004 registry keeps a request hash for whoever opens it first, for whichever agent they name. Someone who copies a pending request can block it; the validator refuses to answer a request opened for another agent than the one its hash commits to, and the real owner opens again with a new salt.
 - Readers of the Validation Registry should filter `getSummary` by this validator's address. A tag is no protection: any validator can write the same tag.
 
 ## Known limits of the auth-capture operator and the x402 server

@@ -54,9 +54,10 @@ None of these blocks a test. They change what a reader of the registry can concl
 | # | Text | Code | Effect |
 |---:|---|---|---|
 | 1 | Stores `lastUpdate`; says nothing of its value before a response | `lastUpdate` is the time of the request until the first response | `getValidationStatus` cannot tell "not answered" from "answered 0" by `response` or `lastUpdate`. For this validator's answers, the tag and the response hash tell them apart: an unanswered request has an empty tag and a zero hash. `getSummary` counts only answered requests (an internal flag) |
-| 2 | "All other fields are mandatory" for a request | `requestURI` and `requestHash` are not checked | None here |
-| 3 | Agent ids "assigned incrementally" | The first agent is id 0 | None; the tests use agents 0 and 1 |
-| 4 | Reading an unknown request is not specified | `getValidationStatus` reverts with `"unknown"` | The validator relies on it: answering a request nobody opened reverts before any proof is checked |
+| 2 | `requestHash` identifies the request | A request hash can be opened once, by anyone allowed for the agent named in that call (`"exists"` afterwards) | Someone who sees a pending request can open the same hash first for another agent. The validator then refuses to answer it (`AgentMismatch`), and the real owner opens again with another salt |
+| 3 | "All other fields are mandatory" for a request | `requestURI` and `requestHash` are not checked | None here |
+| 4 | Agent ids "assigned incrementally" | The first agent is id 0 | None; the tests use agents 0 and 1 |
+| 5 | Reading an unknown request is not specified | `getValidationStatus` reverts with `"unknown"` | The validator relies on it: answering a request nobody opened reverts before any proof is checked |
 
 ## x402 `auth-capture`: the escrow and its ERC-3009 collector
 

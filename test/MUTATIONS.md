@@ -477,12 +477,12 @@ Every mutation made at least one test fail, and every one of the 56 new tests fa
 
 | Id | Deliberate breakage | Tests that failed |
 |---|---|---|
-| VA1 | request hash: no salt | 5 (including `setUp` of a suite that builds on it): `test_a_request_opened_by_anyone_but_the_owner_or_an_operator_is_rejected_by_the_registry`, `test_every_argument_is_part_of_the_request_hash`, `test_the_request_hash_is_the_typed_hash_of_the_request`, `test_the_summary_is_pulled_down_only_by_a_proven_contradiction` |
+| VA1 | request hash: no salt | 6 (including `setUp` of a suite that builds on it): `test_a_request_copied_to_another_agent_is_not_answered`, `test_a_request_opened_by_anyone_but_the_owner_or_an_operator_is_rejected_by_the_registry`, `test_every_argument_is_part_of_the_request_hash`, `test_the_request_hash_is_the_typed_hash_of_the_request`, `test_the_summary_is_pulled_down_only_by_a_proven_contradiction` |
 | VA2 | request hash: not bound to the validator | 1: `test_the_request_hash_is_the_typed_hash_of_the_request` |
 | VA3 | request hash: not bound to the chain | 1: `test_the_request_hash_is_the_typed_hash_of_the_request` |
 | VA4 | request hash: no agent | 2: `test_every_argument_is_part_of_the_request_hash`, `test_the_request_hash_is_the_typed_hash_of_the_request` |
 | VA5 | request hash: another type string | 1: `test_the_request_hash_is_the_typed_hash_of_the_request` |
-| VA6 | respond: no check of the request's agent | 1: `test_a_request_recorded_for_another_agent_is_not_answered` |
+| VA6 | respond: no check of the request's agent | 1: `test_a_request_copied_to_another_agent_is_not_answered` |
 | VA7 | respond: could-not-check reported as invalid | 2: `test_a_check_that_cannot_run_writes_nothing`, `test_the_summary_is_pulled_down_only_by_a_proven_contradiction` |
 | VA8 | respond: invalid proof answered | 2: `test_an_invalid_proof_writes_nothing_whatever_the_claim`, `test_the_summary_is_pulled_down_only_by_a_proven_contradiction` |
 | VA9 | respond: invalid proof answered 0 | 5: `test_an_invalid_proof_writes_nothing_whatever_the_claim`, `test_gas_respond_0`, `test_gas_respond_100`, `test_gas_respond_100_again`, `test_the_summary_is_pulled_down_only_by_a_proven_contradiction` |
@@ -503,18 +503,18 @@ Every mutation made at least one test fail, and every one of the 56 new tests fa
 | RG2 | registry: the agent is not looked up | 2: `test_a_request_for_an_agent_that_does_not_exist_is_rejected_by_the_registry`, `test_a_request_opened_by_anyone_but_the_owner_or_an_operator_is_rejected_by_the_registry` |
 | RG3 | registry: anyone may answer a request | 1: `test_a_request_naming_another_validator_is_not_answered_by_this_one` |
 | RG4 | registry: an unknown request reads as empty | 2: `test_every_argument_is_part_of_the_request_hash`, `test_respond_without_an_open_request_reverts` |
-| RG5 | registry: unanswered requests counted in the summary | 4: `test_a_check_that_cannot_run_writes_nothing`, `test_a_request_recorded_for_another_agent_is_not_answered`, `test_an_invalid_proof_writes_nothing_whatever_the_claim`, `test_the_summary_is_pulled_down_only_by_a_proven_contradiction` |
+| RG5 | registry: unanswered requests counted in the summary | 4: `test_a_check_that_cannot_run_writes_nothing`, `test_a_request_copied_to_another_agent_is_not_answered`, `test_an_invalid_proof_writes_nothing_whatever_the_claim`, `test_the_summary_is_pulled_down_only_by_a_proven_contradiction` |
 | RG6 | identity: agents numbered from 1 | 1: `test_agents_are_identity_registry_tokens` |
 | EV23r | evaluate: the job is read twice (gas, corrected pins) | 3: `test_gas_evaluate_completes_with_the_evaluator_fee_first_payment`, `test_gas_evaluate_completes_with_the_evaluator_fee_steady`, `test_gas_evaluate_completes_without_a_fee_steady` |
 | VA17r | respond: the request is read twice (gas, corrected pins) | 3: `test_gas_respond_0`, `test_gas_respond_100`, `test_gas_respond_100_again` |
 
 RG1–RG5 break `ValidationRegistryUpgradeable.sol` and RG6 `IdentityRegistryUpgradeable.sol`, at the pinned commit. RG5 is the property behind "the summary is never pulled down by could-not-check or no-answer": a registry that counted unanswered requests fails four tests.
 
-## x402: the auth-capture operator, the server and clients
+## x402: the auth-capture operator, the ERC-8004 finding, the server and clients
 
-Run on 2026-11-24. The x402 work adds 22 tests that run in CI: 15 in `AuthCaptureProofOperator.t.sol`, 2 in `AuthCaptureSaltBinding.t.sol` and 5 in `AuthCaptureGas.t.sol`. Six more are opt-in: 3 USDC fork tests in `AuthCaptureGas.t.sol`, and 3 in `AuthCaptureStockClient.t.sol`, which replay a payment signed by x402's own client and skip when the end-to-end run has not written it. With the 314 earlier tests the CI suite is 336 tests, all passing on the clean tree. The end-to-end run in `x402/` (`run_e2e.sh`, ten scenarios) is a test too.
+Run on 2026-11-24. The x402 work adds 26 tests that run in CI: 15 in `AuthCaptureProofOperator.t.sol`, 2 in `AuthCaptureSaltBinding.t.sol`, 5 in `AuthCaptureGas.t.sol` and 4 in `ERC8004RequestHashFinding.t.sol`. Six more are opt-in: 3 USDC fork tests in `AuthCaptureGas.t.sol`, and 3 in `AuthCaptureStockClient.t.sol`, which replay a payment signed by x402's own client and skip when the end-to-end run has not written it. With the 314 earlier tests the CI suite is 340 tests, all passing on the clean tree. The end-to-end run in `x402/` (`run_e2e.sh`, ten scenarios) is a test too.
 
-28 mutations were run, in batches, each against the files that can catch it. All were caught. Every one of the 28 new Forge tests fails under at least one of them, `test_fork_gas_authorize_steady` only through its suite's `setUp` (FX1), like FD4 when channels were closed. OP1 was run before `forge fmt` reformatted the operator and again after it (OP1r).
+32 mutations were run, in four batches, each against the files that can catch it. All were caught. Every one of the 32 new Forge tests fails under at least one of them, `test_fork_gas_authorize_steady` only through its suite's `setUp` (FX1), like FD4 when channels were closed. OP1 was run before `forge fmt` reformatted the operator and again after it (OP1r).
 
 ### `src/AuthCaptureProofOperator.sol` (`--match-path 'test/AuthCapture*.t.sol'`, with the stock-client payment present)
 
@@ -537,6 +537,15 @@ Run on 2026-11-24. The x402 work adds 22 tests that run in CI: 15 in `AuthCaptur
 | OP15 | void: no event | 1: `test_only_the_receiver_can_give_the_hold_back_early` |
 | OP16 | capture: the hold is read twice (gas) | 2: `test_gas_capture_with_proof_first_payout_of_the_operator`, `test_gas_capture_with_proof_steady` |
 | OP17 | authorize: a second hold is read (gas) | 2: `test_gas_authorize_first_hold_of_the_operator`, `test_gas_authorize_steady` |
+
+### The ERC-8004 finding: the reference registry's rules (`lib/erc-8004-contracts`, restored after each run)
+
+| Id | Deliberate breakage | Tests that failed |
+|---|---|---|
+| FN1 | registry: a known hash can be opened again (overwrites) | 2: `test_a_copied_hash_blocks_the_owner_and_the_answer_is_recorded_under_the_copier`, `test_a_copier_naming_its_own_validator_makes_the_hash_unanswerable_for_A` |
+| FN2 | registry: anyone may answer a request | 1: `test_a_copier_naming_its_own_validator_makes_the_hash_unanswerable_for_A` |
+| FN3 | registry: no caller rule for requests | 1: `test_copying_needs_some_agent_but_anyone_can_register_one` |
+| FN4 | registry: answers are not counted | 3: `test_a_copied_hash_blocks_the_owner_and_the_answer_is_recorded_under_the_copier`, `test_a_copier_naming_its_own_validator_makes_the_hash_unanswerable_for_A`, `test_the_owner_recovers_with_another_hash` |
 
 ### Second batch: the stock-client reclaim test, the salt-binding tests
 
@@ -566,9 +575,9 @@ SB1 breaks the test-only contract that implements the first proposal's binding; 
 | CL1 | client: the request id always uses the one-transaction type | `run_e2e.sh` exits 1 at "200 with a successful PAYMENT-RESPONSE" |
 | CL2 | client: no check that receiverAuthorizer is bound to the terms | `run_e2e.sh` exits 1 at "the client refuses to sign" |
 
-## Testnet deployment
+## Testnet deployment and the ERC-8004 reproduction
 
-Run on 2026-11-24. The deployment adds 9 tests that run in CI (`test/DeployBaseSepolia.t.sol`) and 1 opt-in test on a fork of the testnet (`test/DeployBaseSepoliaFork.t.sol`). With the 336 earlier tests the CI suite is 345 tests, all passing on the clean tree. 15 mutations were run against the deployment script. All were caught. Every one of the 10 new tests fails under at least one. The client package adds 19 unit tests and the end-to-end run of the client against the middleware (36 checks, not part of `forge test`). 9 mutations of the client and the middleware and 16 of the client's checks before signing were all caught (one only after a test was added for it), and every one of the 19 unit tests fails under at least one.
+Run on 2026-11-24. The deployment adds 9 tests that run in CI (`test/DeployBaseSepolia.t.sol`) and 1 opt-in test on a fork of the testnet (`test/DeployBaseSepoliaFork.t.sol`). With the 340 earlier tests the CI suite is 349 tests, all passing on the clean tree. 15 mutations were run against the deployment script, and 3 against the reference Validation Registry under the drop-in reproduction in its own repository. All were caught. Every one of the 10 new tests, and each of the 4 tests in the drop-in reproduction, fails under at least one. The client package adds 19 unit tests and the end-to-end run of the client against the middleware (36 checks, not part of `forge test`). 9 mutations of the client and the middleware and 16 of the client's checks before signing were all caught (one only after a test was added for it), and every one of the 19 unit tests fails under at least one.
 
 ### `script/DeployBaseSepolia.s.sol` (`--match-path test/DeployBaseSepolia.t.sol`; the script restored byte for byte afterwards)
 
@@ -591,6 +600,14 @@ Run on 2026-11-24. The deployment adds 9 tests that run in CI (`test/DeployBaseS
 | DPF1 | the pinned escrow code hash changed in its last digit (fork, `test/DeployBaseSepoliaFork.t.sol`) | 1: `test_fork_the_script_deploys_against_the_live_chain` ("preflight: escrow code differs") |
 
 `scripts/escrow_live_check.py`, negative control EC1: built with 200 optimiser runs instead of the deploy profile's 100,000, both contracts report `DIFFER` and the script exits 1.
+
+### `docs/erc8004-finding-repro.t.sol`, run in erc-8004/erc-8004-contracts at b9e466c (a scratch clone, `npx hardhat test solidity`; restored after each run)
+
+| Id | Deliberate breakage in `contracts/ValidationRegistryUpgradeable.sol` | Tests that failed |
+|---|---|---|
+| DR1 | a request hash can be opened again (the `"exists"` check removed) | 2: `test_a_copied_hash_blocks_the_owner_and_the_answer_is_recorded_under_the_copier`, `test_a_copier_naming_its_own_validator_makes_the_hash_unanswerable_for_A` |
+| DR2 | anyone may open a request for any agent | 1: `test_copying_needs_some_agent_but_anyone_can_register_one` |
+| DR3 | answers not counted (`hasResponse` never set) | 3: all but `test_copying_needs_some_agent_but_anyone_can_register_one` |
 
 ### The clients (`clients/ts/test/refusal.test.ts`, 19 unit tests, and `bash clients/e2e/run.sh`, 36 checks; each file restored byte for byte)
 

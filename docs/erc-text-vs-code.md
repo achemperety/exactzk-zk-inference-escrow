@@ -30,6 +30,7 @@ Neither the text (line 95) nor the code stops `complete` at or after `expiredAt`
 | # | Text | Code |
 |---:|---|---|
 | 1 | The contract stores `lastUpdate` (line 383); nothing says what it holds before a response | Set to the request's time when the request is opened (`ValidationRegistryUpgradeable.sol` line 104). `getValidationStatus` therefore cannot tell "not answered" from "answered 0" by `response` or `lastUpdate`; only the internal `hasResponse` flag can (lines 105, 131, 173), and it is not returned |
-| 2 | For a request, "All other fields are mandatory" (line 357) | `requestURI` and `requestHash` are not checked (lines 78–113) |
-| 3 | `agentId` is "assigned incrementally" (line 46) | The first agent is id 0 (`IdentityRegistryUpgradeable.sol` lines 62, 71, 81: `$._lastId++` from 0) |
-| 4 | `getValidationStatus` (line 388) says nothing about an unknown request | Reverts with `"unknown"` (line 142) |
+| 2 | `requestHash` "is a commitment to this data … and identifies the request" (line 357) | A hash is accepted once, by whoever opens it first, for whichever agent that caller may act for (lines 86, 90–96). See `docs/erc8004-request-hash-note.md` |
+| 3 | For a request, "All other fields are mandatory" (line 357) | `requestURI` and `requestHash` are not checked (lines 78–113) |
+| 4 | `agentId` is "assigned incrementally" (line 46) | The first agent is id 0 (`IdentityRegistryUpgradeable.sol` lines 62, 71, 81: `$._lastId++` from 0) |
+| 5 | `getValidationStatus` (line 388) says nothing about an unknown request | Reverts with `"unknown"` (line 142) |
