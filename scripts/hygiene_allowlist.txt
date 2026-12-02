@@ -123,6 +123,7 @@ hash 0xfe33d7cd598c7a53194459198d96efd0761065c35c25b78c02dc38a8294689bb  # Base 
 hash 0xd24e12ed37c59b30b7a2bbc11ae3428fc95c6171008c5fac62955f8c800b5b05  # Base Sepolia transaction, v3.1 deployment: seed ChannelSettlement, 1 unit of USDC
 hash 0x54b81a057c96be23a53bb357c47915ddb986d45bd4f0b9fa53882b6a41014866  # Base Sepolia transaction, v3.1 deployment: ProofEvaluator8183
 hash 0xf9de578d829c3fe29c8e6387054247932e997a3783b28caa97c10f8b20b42433  # Base Sepolia transaction, v3.1 deployment: AuthCaptureProofOperator
+hash 0x6472aff297af977d147f2b8e70e78925ba22fe735cf9476427dd042c7b7518a9  # Base Sepolia transaction, v3.1 deployment, second step: ProofValidator8004
 
 # ── Testnet transactions (measurements/2026-11-26-testnet-v3.1/README.md) ────
 hash 0xd0078e7cabb81264623db8c2970af7e1dc34c5b2841db40a4c19ce1539b7ac97  # Base Sepolia transaction, v3.1: settle, the contract's first payment

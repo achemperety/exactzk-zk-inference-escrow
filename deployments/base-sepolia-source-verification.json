@@ -199,9 +199,9 @@
     }
   },
   "v3.1": {
-    "checked": "2026-11-26",
+    "checked": "2026-12-02",
     "deployment": "base-sepolia-v3.1.json",
-    "summary": "The five contracts v3.1 deployed are verified on both explorers at the same level as v3.0's: 'match' on Sourcify (creation and runtime), 'partially verified' on Blockscout, the ceiling for code built without CBOR metadata. They were submitted with forge verify-contract to Sourcify, then to Blockscout; Blockscout already listed four of them after the Sourcify submission and verified AuthCaptureProofOperator itself. The registry and the two verifiers are v3.0's (above). The evmVersion is prague because solc 0.8.28 has no osaka target (foundry.toml).",
+    "summary": "The six contracts v3.1 deployed are verified on both explorers at the same level as v3.0's: 'match' on Sourcify (creation and runtime), 'partially verified' on Blockscout, the ceiling for code built without CBOR metadata. The first five were submitted with forge verify-contract to Sourcify, then to Blockscout; Blockscout already listed four of them after the Sourcify submission and verified AuthCaptureProofOperator itself. ProofValidator8004, the second step, was submitted to Sourcify with forge verify-contract; Blockscout's own verifier refused it twice ('Fail - Unable to verify', through forge and through its standard-input endpoint), and its Sourcify method imported Sourcify's match. The registry and the two verifiers are v3.0's (above). The evmVersion is prague because solc 0.8.28 has no osaka target (foundry.toml).",
     "contracts": {
       "Halo2EzklAdapterV2": {
         "address": "0x27B9c857d3a5C1c7C2Cd7ED2FCcFf49a738293Fa",
@@ -282,6 +282,28 @@
           "verifiedAt": "2026-11-26T22:15:35Z",
           "lookup": "https://sourcify.dev/server/v2/contract/84532/0x9a9eFa2F42Dd72e7C479ee8530BF5f9561033b99"
         }
+      },
+      "ProofValidator8004": {
+        "address": "0x0131e8F5eC77e389C166c8957eedB33d12907f33",
+        "blockscout": {
+          "status": "partially verified",
+          "via": [
+            "Sourcify import"
+          ],
+          "verifiedAt": "2026-12-02T11:02:57Z",
+          "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague",
+          "sources": "equal to this repository at 5a06d6c (6 files)",
+          "lookup": "https://base-sepolia.blockscout.com/address/0x0131e8F5eC77e389C166c8957eedB33d12907f33?tab=contract",
+          "refused": "standard JSON input on 2026-12-02, through forge verify-contract and the standard-input endpoint: Fail - Unable to verify"
+        },
+        "sourcify": {
+          "match": "match",
+          "creationMatch": "match",
+          "runtimeMatch": "match",
+          "verifiedAt": "2026-12-02T10:56:48Z",
+          "lookup": "https://sourcify.dev/server/v2/contract/84532/0x0131e8F5eC77e389C166c8957eedB33d12907f33"
+        },
+        "runtimeAgainstThisRepository": "the creation input is 5a06d6c's build followed by the v3.1 registry and the ERC-8004 Validation Registry; the runtime code equals that build outside its 4 immutable slots, which hold those two addresses"
       },
       "AuthCaptureProofOperator": {
         "address": "0x2a39F47F77c371e46744c6435f11E16FBD36B140",

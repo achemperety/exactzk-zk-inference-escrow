@@ -33,7 +33,7 @@ export type Deployment = {
       "AuthCaptureProofOperator",
     Address
   > &
-    // v3.0 has Halo2EzklAdapter and ProofValidator8004; v3.1 has Halo2EzklAdapterV2, its validator still to come.
+    // v3.0 has Halo2EzklAdapter; v3.1 has Halo2EzklAdapterV2. Both have a ProofValidator8004.
     Partial<Record<"Halo2EzklAdapter" | "Halo2EzklAdapterV2" | "ProofValidator8004", Address>>;
   verifierIds: { solo: Hex; k8: Hex };
 };

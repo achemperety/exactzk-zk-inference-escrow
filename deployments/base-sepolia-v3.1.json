@@ -9,7 +9,7 @@
   ],
   "date": "2026-11-26",
   "supersedes": "base-sepolia.json (v3.0.0-testnet)",
-  "note": "Deployed by script/DeployV31BaseSepolia.s.sol, runV31(), from the same testnet-only account as v3.0 (docs/known-issues/2026-11-out-of-gas-as-invalid.md). The registry and the two EZKL verifiers are v3.0's, reused; the two entries below were added to that registry. ProofValidator8004 is not part of this step: until runV31Validator() deploys it, the v3.0 validator in base-sepolia.json stays in use.",
+  "note": "Deployed by script/DeployV31BaseSepolia.s.sol from the same testnet-only account as v3.0 (docs/known-issues/2026-11-out-of-gas-as-invalid.md), in two steps. runV31(), from `commit`, deployed everything but the validator (`blocks`, `transactions`, `gasUsed`, `costWei`, `l1FeeWei`). runV31Validator(), from `secondStep.commit`, deployed ProofValidator8004 once its source on main was final. The registry and the two EZKL verifiers are v3.0's, reused; the two entries below were added to that registry. v3.1's ProofValidator8004 replaces v3.0's in base-sepolia.json.",
   "contracts": {
     "VerifierRegistry": "0xc754b4d635a1f4C67Bb09156aE078f648ae06cF1",
     "Halo2EzklAdapterV2": "0x27B9c857d3a5C1c7C2Cd7ED2FCcFf49a738293Fa",
@@ -18,14 +18,12 @@
     "SoloSettlement": "0x124b0C1E720b11888aA3F346AAD313F18A91fd49",
     "ChannelSettlement": "0x3e5c4618b452b4b10B2dCe71B7566279C47c6326",
     "ProofEvaluator8183": "0x9a9eFa2F42Dd72e7C479ee8530BF5f9561033b99",
+    "ProofValidator8004": "0x0131e8F5eC77e389C166c8957eedB33d12907f33",
     "AuthCaptureProofOperator": "0x2a39F47F77c371e46744c6435f11E16FBD36B140"
   },
   "verifierIds": {
     "solo": "0x660e857f27694c13851bfd3b8558b8a8e7e76d5fc48b3b31f60f8fa3f086c1e1",
     "k8": "0x81e1e6281df75ff6da92568a8f6448aa11150fed22cbf5396465a764cc83c286"
-  },
-  "pending": {
-    "ProofValidator8004": "second step, script/DeployV31BaseSepolia.s.sol runV31Validator(); not deployed yet"
   },
   "transactions": [
     {
@@ -85,5 +83,19 @@
   ],
   "gasUsed": 7504813,
   "costWei": 39197392429551,
-  "l1FeeWei": 1087542311377
+  "l1FeeWei": 1087542311377,
+  "secondStep": {
+    "what": "ProofValidator8004, runV31Validator()",
+    "commit": "5a06d6c57575196b7f487f0ce4e805171fc68272",
+    "date": "2026-12-02",
+    "block": 66434926,
+    "hash": "0x6472aff297af977d147f2b8e70e78925ba22fe735cf9476427dd042c7b7518a9",
+    "constructorArgs": [
+      "0xc754b4d635a1f4C67Bb09156aE078f648ae06cF1",
+      "0x8004Cb1BF31DAf7788923b405b754f57acEB4272"
+    ],
+    "gasUsed": 950142,
+    "costWei": 9250613400433,
+    "l1FeeWei": 3548158510879
+  }
 }

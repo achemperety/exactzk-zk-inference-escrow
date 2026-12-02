@@ -85,7 +85,7 @@ With these entries a valid proof stays `Valid` until a repricing adds more than 
 - `ProofValidator8004`
 - `AuthCaptureProofOperator`
 
-`ProofValidator8004` is deployed in a second step, later than the other four, so that the source it is verified against is the one on `main`. Until then the `v3.0.0-testnet` validator stays in use.
+`ProofValidator8004` was deployed in a second step, later than the other four, so that the source it is verified against is the one on `main`. It was deployed on 2026-12-02 and replaces the `v3.0.0-testnet` validator.
 
 Not redeployed:
 
@@ -147,4 +147,11 @@ Checked after the deployment:
 - **Re-measured** on the testnet and locally: [measurements/2026-11-26-testnet-v3.1/](../../measurements/2026-11-26-testnet-v3.1/README.md) and [MEASUREMENTS.md](../../MEASUREMENTS.md). Each verification costs 44 gas more in the adapter and 49 to 69 more in the check.
 - **Clients and scripts default to v3.1.** The TypeScript client and the quickstart (`clients/ts/src/chain.ts`), the Python client (`--deployment`), `scripts/verify_entry.py` and `scripts/reference_case.py` read `deployments/base-sepolia-v3.1.json`. v3.0's `deployments/base-sepolia.json` can still be given explicitly. Its entries stay valid but carry this issue.
 
-Still to come: `ProofValidator8004`, the second step, `runV31Validator()`. Until it is deployed, the `v3.0.0-testnet` validator stays in use.
+**Second step, 2026-12-02 (UTC).** `runV31Validator()` was broadcast from main at `5a06d6c`, after the ERC-8004 request-hash note was merged. It deployed `ProofValidator8004`, in Base Sepolia block 66,434,926, in one successful transaction of 950,142 gas, as rehearsed. The cost was 0.0000093 ETH, including 0.0000035 ETH of L1 data fees. The address is the one predicted from the deployer's nonce (25) in the dry run.
+
+Checked after the deployment:
+
+- **The deployed code is main's.** The creation transaction's input is the build of `5a06d6c` followed by the v3.1 registry and the ERC-8004 authors' testnet Validation Registry (`0x8004Cb1BF31DAf7788923b405b754f57acEB4272`). The code on chain equals that build outside its 4 immutable slots, and those hold the same two addresses. `registry()` and `validationRegistry()` return them.
+- **Sources verified.** It matches on Sourcify, creation and runtime. Blockscout's own verifier refused it, both through `forge verify-contract` and through its standard-input endpoint, with `Fail - Unable to verify`. Its Sourcify method then imported Sourcify's match, and Blockscout lists the validator as partially verified, the same level as the other v3.1 contracts. The six sources on both explorers equal `5a06d6c`'s, byte for byte ([deployments/base-sepolia-source-verification.json](../../deployments/base-sepolia-source-verification.json)).
+
+v3.1 is now complete. Its validator replaces the `v3.0.0-testnet` one; the addresses are in [deployments/base-sepolia-v3.1.json](../../deployments/base-sepolia-v3.1.json).
