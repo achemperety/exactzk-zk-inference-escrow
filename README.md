@@ -10,6 +10,7 @@ Payment for a machine-learning inference that is released only by a zero-knowled
 - **A draft x402 specification**, shape (a) of [x402#4390](https://github.com/x402-foundation/x402/issues/4390): the [proof condition](specs/schemes/proof-gated/proof_condition.md), a [policy profile for `auth-capture`](specs/schemes/proof-gated/auth_capture_policy_evm.md), a [claim-condition proposal for `batch-settlement`](specs/schemes/proof-gated/batch_settlement_claim_evm.md) with a prototype gate, the [reference implementation and gas baseline](specs/schemes/proof-gated/reference_evm.md), and a [review list](specs/schemes/proof-gated/REVIEW.md) of every requirement and number with its source.
 - **Clients**: a TypeScript client that checks an offer before it signs (`clients/ts`), Python server middleware with a `prove()` callback (`clients/python`), and a one-command quickstart against the testnet deployment.
 - **Measurements**: every gas, time and memory figure, with the machine, method and source of each, in [MEASUREMENTS.md](MEASUREMENTS.md).
+- **Research**: [How faithful is an integer LLM?](https://ethresear.ch/t/how-faithful-is-an-integer-llm-pre-registered-measurements-on-tinyllama-1-1b-with-shift-only-integer-arithmetic/26328) ([code and results](https://github.com/achemperety/integer-llm-fidelity)), a separate pre-registered study, measured how often integer-quantised versions of TinyLlama-1.1B choose the same token as the float model, and what the integer arithmetic costs in held-out language-modelling loss.
 
 ## What it is not
 
