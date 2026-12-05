@@ -1,0 +1,21 @@
+# The depth probe of ERC-8535's Probe section, as its own Foundry project. Run it from this folder.
+# The compiler settings are those of the ERC's assets (and of this repository's foundry.toml): gas
+# depends on them. The fixtures are this repository's pinned ones, in test/fixtures/.
+[profile.default]
+src = "src"
+test = "test"
+libs = []
+allow_paths = ["../.."]
+remappings = ["forge-std/=../../lib/forge-std/src/", "fixtures/=../../test/fixtures/"]
+solc = "0.8.28"
+evm_version = "osaka"
+optimizer = true
+optimizer_runs = 1_000_000
+via_ir = true
+bytecode_hash = "none"
+cbor_metadata = false
+# The probe makes about 2,450 calls of up to 640,000 gas each in one test.
+gas_limit = "18446744073709551615"
+
+[fmt]
+line_length = 120

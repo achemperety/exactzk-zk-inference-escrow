@@ -15,6 +15,7 @@ All figures together, with the method and the machine of each: [MEASUREMENTS.md]
 | `2026-11-24-testnet/` | The deployment's own transactions on the testnet |
 | `2026-11-24-prover/` | Proving with the canonical keys (warm prover, `check_mode` SAFE) |
 | `2026-11-24-verify-entry/` | Checking the registry entries against the published circuit files |
+| `2026-12-05-depth-probe/` | ERC-8535's depth probe: a valid proof at every budget below its cost, largest unspent share |
 | `experimental/` | EXPERIMENTAL circuit variants and a Groth16 prototype, with new keys, none canonical |
 
 ## Carried over from the previous version
