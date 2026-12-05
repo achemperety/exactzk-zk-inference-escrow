@@ -5,8 +5,8 @@
 #   bash clients/e2e/policy-fork.sh
 #
 # Needs Foundry (forge, anvil) and `npm install` done in clients/ts. Forks Base Sepolia at FORK_BLOCK
-# (default 64043988, the last block of the v3.1 deployment) from FORK_RPC_URL (default the public
-# endpoint), so Circle's USDC, x402's escrow and collector and the v3.1 registry are the deployed ones.
+# (default 67852972, the last block of the v3.2 deployment) from FORK_RPC_URL (default the public
+# endpoint), so Circle's USDC, x402's escrow and collector and the v3.2 registry are the deployed ones.
 # The policy and the operator are deployed on the fork only. Nothing is sent to Base Sepolia.
 #
 # Two runs against the same fork: clients/ts/test/policy-fork.ts (authorize, refusals with their
@@ -21,7 +21,7 @@ FORGE="${FORGE:-$(command -v forge || echo ~/.foundry/bin/forge)}"
 ANVIL="${ANVIL:-$(command -v anvil || echo ~/.foundry/bin/anvil)}"
 CAST="${CAST:-$(command -v cast || echo ~/.foundry/bin/cast)}"
 FORK_RPC_URL="${FORK_RPC_URL:-https://sepolia.base.org}"
-FORK_BLOCK="${FORK_BLOCK:-64043988}"
+FORK_BLOCK="${FORK_BLOCK:-67852972}"
 PORT="${PORT:-8546}"
 RPC="http://127.0.0.1:$PORT"
 

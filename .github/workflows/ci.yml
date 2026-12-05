@@ -40,6 +40,13 @@ jobs:
       - name: Test
         run: forge test -vvv
 
+      # A Foundry project of its own, against the root's src/ and lib/forge-std (adapters/sp1/README.md).
+      - name: SP1 adapter
+        working-directory: adapters/sp1
+        run: |
+          forge fmt --check
+          forge test -vv
+
       - name: Hygiene scan
         run: bash scripts/hygiene_scan.sh
 

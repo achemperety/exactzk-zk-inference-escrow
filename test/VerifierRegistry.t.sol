@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {ProofCoreBase} from "./ProofCoreBase.sol";
 import {IVerifierRegistry, VerifierEntry} from "../src/IVerifierRegistry.sol";
 import {VerifierRegistry} from "../src/VerifierRegistry.sol";
-import {Halo2EzklAdapterV2} from "../src/Halo2EzklAdapterV2.sol";
+import {Halo2EzklAdapterV4} from "../src/Halo2EzklAdapterV4.sol";
 import {
     AcceptAllTarget,
     RejectAllTarget,
@@ -19,7 +19,14 @@ contract VerifierRegistryTest is ProofCoreBase {
     function _id(bytes32 system, VerifierEntry memory e) internal pure returns (bytes32) {
         return keccak256(
             abi.encode(
-                system, e.vkHash, e.targetCodeHash, e.adapterCodeHash, e.lanes, e.outputSize, e.verifyGas, e.emptyLane
+                system,
+                e.vkHash,
+                e.targetCodeHash,
+                e.adapterCodeHash,
+                e.lanes,
+                e.outputSize,
+                e.minVerifyGas,
+                e.emptyLane
             )
         );
     }
@@ -39,8 +46,8 @@ contract VerifierRegistryTest is ProofCoreBase {
             expectedId,
             SOLO_VK_HASH,
             SOLO,
-            soloEntry.adapter,
-            soloEntry.adapter.codehash,
+            address(adapterV4),
+            address(adapterV4).codehash,
             SOLO.codehash,
             EZKL,
             1,
@@ -48,7 +55,7 @@ contract VerifierRegistryTest is ProofCoreBase {
             SOLO_VERIFY_GAS_V2,
             bytes32(0)
         );
-        bytes32 id = fresh.register(soloEntry);
+        bytes32 id = fresh.register(soloEntry, address(adapterV4), SOLO);
 
         assertEq(id, expectedId);
         assertTrue(fresh.exists(id));
@@ -66,7 +73,7 @@ contract VerifierRegistryTest is ProofCoreBase {
     function test_anyone_can_register() public {
         VerifierRegistry fresh = new VerifierRegistry();
         vm.prank(makeAddr("stranger"));
-        bytes32 id = fresh.register(k8Entry);
+        bytes32 id = fresh.register(k8Entry, address(adapterV4), K8);
         assertTrue(fresh.exists(id));
     }
 
@@ -75,7 +82,7 @@ contract VerifierRegistryTest is ProofCoreBase {
         assertFalse(registry.exists(unknown));
         assertEq(registry.entryHash(unknown), bytes32(0));
         VerifierEntry memory e = registry.entry(unknown);
-        assertEq(e.adapter, address(0));
+        assertEq(e.adapterCodeHash, bytes32(0));
         assertEq(e.lanes, 0);
     }
 
@@ -83,25 +90,28 @@ contract VerifierRegistryTest is ProofCoreBase {
 
     function test_registering_the_same_entry_again_reverts() public {
         vm.expectRevert(abi.encodeWithSelector(IVerifierRegistry.AlreadyRegistered.selector, soloId));
-        registry.register(soloEntry);
+        registry.register(soloEntry, address(adapterV4), SOLO);
 
         vm.prank(makeAddr("stranger"));
         vm.expectRevert(abi.encodeWithSelector(IVerifierRegistry.AlreadyRegistered.selector, soloId));
-        registry.register(soloEntry);
+        registry.register(soloEntry, address(adapterV4), SOLO);
     }
 
-    /// The same code at other addresses has the same id, so it cannot be registered a second time,
-    /// and the attempt leaves the first entry as it was.
-    function test_same_code_at_other_addresses_cannot_replace_an_entry() public {
+    /// The same code at other addresses is the same entry: one id, whichever copies are shown.
+    function test_same_code_at_other_addresses_is_the_same_entry() public {
         address otherTarget = makeAddr("second copy of the solo verifier");
         vm.etch(otherTarget, SOLO.code);
-        Halo2EzklAdapterV2 otherAdapter = new Halo2EzklAdapterV2();
+        Halo2EzklAdapterV4 otherAdapter = new Halo2EzklAdapterV4();
         VerifierEntry memory copy =
             _entry(address(otherAdapter), otherTarget, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS_V2, SOLO_VK_HASH);
-        assertEq(_id(EZKL, copy), soloId, "same content, same id");
+        _assertSame(copy, soloEntry);
+
+        VerifierRegistry fresh = new VerifierRegistry();
+        assertEq(fresh.register(copy, address(otherAdapter), otherTarget), soloId, "same content, same id");
+        assertEq(fresh.entryHash(soloId), registry.entryHash(soloId), "same entry");
 
         vm.expectRevert(abi.encodeWithSelector(IVerifierRegistry.AlreadyRegistered.selector, soloId));
-        registry.register(copy);
+        registry.register(copy, address(otherAdapter), otherTarget);
 
         _assertSame(registry.entry(soloId), soloEntry);
         assertEq(registry.entryHash(soloId), keccak256(abi.encode(soloEntry)));
@@ -114,21 +124,21 @@ contract VerifierRegistryTest is ProofCoreBase {
         address no = address(new AlwaysFalseAdapter());
         // Identical in every field except the adapter, and both adapters report the same proof
         // system: the only thing that separates the ids is the adapter's code hash.
-        VerifierEntry memory a = _entry(yes, SOLO, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
-        VerifierEntry memory b = _entry(no, SOLO, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
+        VerifierEntry memory a = _entry(yes, SOLO, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS_V2, SOLO_VK_HASH);
+        VerifierEntry memory b = _entry(no, SOLO, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS_V2, SOLO_VK_HASH);
 
-        bytes32 idA = registry.register(a);
-        bytes32 idB = registry.register(b);
+        bytes32 idA = registry.register(a, yes, SOLO);
+        bytes32 idB = registry.register(b, no, SOLO);
 
         assertTrue(idA != idB, "adapters with different code share an id");
         assertTrue(idA != soloId && idB != soloId);
         assertEq(idA, _id(TEST_PROOF_SYSTEM, a));
         assertEq(idB, _id(TEST_PROOF_SYSTEM, b));
-        assertEq(registry.entry(idA).adapter, yes);
-        assertEq(registry.entry(idB).adapter, no);
+        assertEq(registry.entry(idA).adapterCodeHash, yes.codehash);
+        assertEq(registry.entry(idB).adapterCodeHash, no.codehash);
     }
 
-    function test_every_field_but_the_addresses_changes_the_id() public {
+    function test_every_field_changes_the_id() public {
         VerifierEntry memory e = soloEntry;
         bytes32 base = registry.computeId(EZKL, e);
 
@@ -141,8 +151,8 @@ contract VerifierRegistryTest is ProofCoreBase {
         e.outputSize = 352;
         assertTrue(registry.computeId(EZKL, e) != base, "outputSize");
         e = soloEntry;
-        e.verifyGas = SOLO_VERIFY_GAS + 1;
-        assertTrue(registry.computeId(EZKL, e) != base, "verifyGas");
+        e.minVerifyGas = SOLO_VERIFY_GAS_V2 + 1;
+        assertTrue(registry.computeId(EZKL, e) != base, "minVerifyGas");
         e = soloEntry;
         e.emptyLane = bytes32(uint256(1));
         assertTrue(registry.computeId(EZKL, e) != base, "emptyLane");
@@ -153,22 +163,17 @@ contract VerifierRegistryTest is ProofCoreBase {
         e.adapterCodeHash = keccak256("other adapter code");
         assertTrue(registry.computeId(EZKL, e) != base, "adapterCodeHash");
         assertTrue(registry.computeId(TEST_PROOF_SYSTEM, soloEntry) != base, "proofSystem");
-
-        e = soloEntry;
-        e.adapter = makeAddr("elsewhere");
-        e.target = makeAddr("elsewhere too");
-        assertEq(registry.computeId(EZKL, e), base, "addresses are not part of the id");
     }
 
-    /// An entry that differs only in the gas allowance is a different verifier. Nobody can spoil
-    /// an id for others by registering it first with an allowance that is too small or too large.
-    function test_gas_allowance_is_part_of_the_id() public {
+    /// An entry that differs only in the gas floor is a different verifier. Nobody can spoil an id for
+    /// others by registering it first with a floor that is too low or too high.
+    function test_gas_floor_is_part_of_the_id() public {
         VerifierEntry memory tooSmall = soloEntry;
-        tooSmall.verifyGas = 1;
-        bytes32 id = registry.register(tooSmall);
+        tooSmall.minVerifyGas = 1;
+        bytes32 id = registry.register(tooSmall, address(adapterV4), SOLO);
         assertTrue(id != soloId);
-        assertEq(registry.entry(soloId).verifyGas, SOLO_VERIFY_GAS_V2);
-        assertEq(registry.entry(id).verifyGas, 1);
+        assertEq(registry.entry(soloId).minVerifyGas, SOLO_VERIFY_GAS_V2);
+        assertEq(registry.entry(id).minVerifyGas, 1);
     }
 
     // ── Code must be what the entry declares ────────────────────────────────────────────────────
@@ -180,12 +185,12 @@ contract VerifierRegistryTest is ProofCoreBase {
         vm.expectRevert(
             abi.encodeWithSelector(
                 IVerifierRegistry.CodeHashMismatch.selector,
-                address(adapterV2),
+                address(adapterV4),
                 e.adapterCodeHash,
-                address(adapterV2).codehash
+                address(adapterV4).codehash
             )
         );
-        registry.register(e);
+        registry.register(e, address(adapterV4), SOLO);
     }
 
     function test_wrong_target_code_hash_reverts() public {
@@ -195,7 +200,7 @@ contract VerifierRegistryTest is ProofCoreBase {
         vm.expectRevert(
             abi.encodeWithSelector(IVerifierRegistry.CodeHashMismatch.selector, SOLO, K8.codehash, SOLO.codehash)
         );
-        registry.register(e);
+        registry.register(e, address(adapterV4), SOLO);
     }
 
     function test_account_without_code_reverts() public {
@@ -204,17 +209,15 @@ contract VerifierRegistryTest is ProofCoreBase {
 
         VerifierEntry memory e = soloEntry;
         e.vkHash = keccak256("fresh");
-        e.target = empty;
         e.targetCodeHash = empty.codehash;
         vm.expectRevert(abi.encodeWithSelector(IVerifierRegistry.NoCode.selector, empty));
-        registry.register(e);
+        registry.register(e, address(adapterV4), empty);
 
         e = soloEntry;
         e.vkHash = keccak256("fresh");
-        e.adapter = empty;
         e.adapterCodeHash = empty.codehash;
         vm.expectRevert(abi.encodeWithSelector(IVerifierRegistry.NoCode.selector, empty));
-        registry.register(e);
+        registry.register(e, empty, SOLO);
     }
 
     /// An account whose code is an EIP-7702 delegation designator keeps the same code hash while
@@ -225,53 +228,52 @@ contract VerifierRegistryTest is ProofCoreBase {
 
         VerifierEntry memory e = soloEntry;
         e.vkHash = keccak256("fresh");
-        e.target = delegated;
         e.targetCodeHash = delegated.codehash;
         vm.expectRevert(abi.encodeWithSelector(IVerifierRegistry.DelegatedAccount.selector, delegated));
-        registry.register(e);
+        registry.register(e, address(adapterV4), delegated);
 
         e = soloEntry;
         e.vkHash = keccak256("fresh");
-        e.adapter = delegated;
         e.adapterCodeHash = delegated.codehash;
         vm.expectRevert(abi.encodeWithSelector(IVerifierRegistry.DelegatedAccount.selector, delegated));
-        registry.register(e);
+        registry.register(e, delegated, SOLO);
     }
 
     // ── Malformed entries ───────────────────────────────────────────────────────────────────────
 
     function test_target_hash_without_target_reverts() public {
-        VerifierEntry memory e = _entry(address(new AlwaysTrueAdapter()), address(0), 1, 32, 100_000, bytes32(0));
+        address a = address(new AlwaysTrueAdapter());
+        VerifierEntry memory e = _entry(a, address(0), 1, 32, 100_000, bytes32(0));
         e.targetCodeHash = keccak256("something");
         vm.expectRevert(IVerifierRegistry.TargetHashWithoutTarget.selector);
-        registry.register(e);
+        registry.register(e, a, address(0));
 
         e.targetCodeHash = bytes32(0);
-        bytes32 id = registry.register(e);
-        assertEq(registry.entry(id).target, address(0), "an adapter that needs no target can be registered");
+        bytes32 id = registry.register(e, a, address(0));
+        assertTrue(registry.exists(id), "an adapter that needs no target can be registered");
     }
 
     function test_zero_lanes_reverts() public {
         VerifierEntry memory e = soloEntry;
         e.lanes = 0;
         vm.expectRevert(IVerifierRegistry.ZeroLanes.selector);
-        registry.register(e);
+        registry.register(e, address(adapterV4), SOLO);
     }
 
     function test_zero_verify_gas_reverts() public {
         VerifierEntry memory e = soloEntry;
-        e.verifyGas = 0;
+        e.minVerifyGas = 0;
         vm.expectRevert(IVerifierRegistry.ZeroVerifyGas.selector);
-        registry.register(e);
+        registry.register(e, address(adapterV4), SOLO);
     }
 
     // ── Cost, for the record ────────────────────────────────────────────────────────────────────
 
     function test_registration_gas() public {
         VerifierRegistry fresh = new VerifierRegistry();
-        fresh.register(soloEntry);
+        fresh.register(soloEntry, address(adapterV4), SOLO);
         uint256 used = vm.lastCallGas().gasTotalUsed;
         emit log_named_uint("register(), first entry", used);
-        assertLe(used, 150_500, "pin: measured 148,005");
+        assertLe(used, 125_400, "pin: measured 125,182");
     }
 }

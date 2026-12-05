@@ -159,7 +159,7 @@ contract ProofCapturePolicyTest is ProofCapturePolicyBase {
         IAuthCaptureEscrow.PaymentInfo memory q = _policyPayment();
         _policyAuthorize(q);
         VerifierEntry memory e = soloEntry;
-        e.verifyGas += 1;
+        e.minVerifyGas += 1;
         bytes[2] memory cases = [_dataWith(e, output, proof), _dataWith(e, output, _flip(proof, 100))];
         for (uint256 i = 0; i < cases.length; i++) {
             assertEq(_status(q, cases[i]), PolicyStatus.VERIFIER_UNAVAILABLE, "not the registered entry");
@@ -185,14 +185,14 @@ contract ProofCapturePolicyTest is ProofCapturePolicyBase {
         vm.etch(SOLO, _soloCode());
 
         // The adapter's code is not the registered code.
-        bytes memory adapterCode = address(adapterV2).code;
-        vm.etch(address(adapterV2), hex"600160005260206000f3");
+        bytes memory adapterCode = address(adapterV4).code;
+        vm.etch(address(adapterV4), hex"600160005260206000f3");
         for (uint256 i = 0; i < cases.length; i++) {
             assertEq(_status(p, cases[i]), PolicyStatus.VERIFIER_UNAVAILABLE, "adapter code changed");
             _expectRefused(PolicyStatus.VERIFIER_UNAVAILABLE);
             pop.captureWithPolicy(p, cases[i]);
         }
-        vm.etch(address(adapterV2), adapterCode);
+        vm.etch(address(adapterV4), adapterCode);
         _assertHeld(p);
     }
 
@@ -413,31 +413,42 @@ contract ProofCapturePolicyTest is ProofCapturePolicyBase {
         (bool ok, bytes memory ret) = gauge.staticcall{gas: allowance - 1}(hex"00000000");
         assertTrue(ok && abi.decode(ret, (uint256)) == 0, "gauge refuses one unit less");
 
-        VerifierEntry memory e = _entry(gauge, address(0), 1, OUTPUT_SIZE, allowance, bytes32(0));
-        bytes32 id = registry.register(e);
+        (VerifierEntry memory e, bytes32 id) = _register(gauge, address(0), 1, OUTPUT_SIZE, allowance, bytes32(0));
         IAuthCaptureEscrow.PaymentInfo memory p = _policyPayment(serverAuthorizer, address(0), id, commitment);
-        bytes memory data = _proofData(serverAuthorizer, address(0), id, commitment, e, output, proof);
+        bytes memory data =
+            _proofData(serverAuthorizer, address(0), id, commitment, e, gauge, address(0), allowance, output, proof);
         assertEq(_status(p, data), PolicyStatus.AUTHORIZED, "the gauge got its whole allowance");
     }
 
     /// Arguments that do not fit the entry are invalid even behind an adapter that accepts anything.
     function test_arguments_that_do_not_fit_the_entry_are_invalid_through_the_policy() public {
         address yes = address(new AlwaysTrueAdapter());
-        VerifierEntry memory one = _entry(yes, address(0), 1, OUTPUT_SIZE, 100_000, bytes32(0));
-        bytes32 oneId = registry.register(one);
+        (VerifierEntry memory one, bytes32 oneId) = _register(yes, address(0), 1, OUTPUT_SIZE, 100_000, bytes32(0));
         IAuthCaptureEscrow.PaymentInfo memory p = _policyPayment(serverAuthorizer, address(0), oneId, commitment);
-        bytes memory fits = _proofData(serverAuthorizer, address(0), oneId, commitment, one, output, proof);
+        bytes memory fits =
+            _proofData(serverAuthorizer, address(0), oneId, commitment, one, yes, address(0), 100_000, output, proof);
         assertEq(_status(p, fits), PolicyStatus.AUTHORIZED, "fits: the adapter accepts");
-        bytes memory longer =
-            _proofData(serverAuthorizer, address(0), oneId, commitment, one, bytes.concat(output, hex"00"), proof);
+        bytes memory longer = _proofData(
+            serverAuthorizer,
+            address(0),
+            oneId,
+            commitment,
+            one,
+            yes,
+            address(0),
+            100_000,
+            bytes.concat(output, hex"00"),
+            proof
+        );
         assertEq(_status(p, longer), PolicyStatus.PROOF_INVALID, "output one byte too long");
-        bytes memory shorter = _proofData(serverAuthorizer, address(0), oneId, commitment, one, "", proof);
+        bytes memory shorter =
+            _proofData(serverAuthorizer, address(0), oneId, commitment, one, yes, address(0), 100_000, "", proof);
         assertEq(_status(p, shorter), PolicyStatus.PROOF_INVALID, "no output");
 
-        VerifierEntry memory two = _entry(yes, address(0), 2, OUTPUT_SIZE, 100_000, bytes32(0));
-        bytes32 twoId = registry.register(two);
+        (VerifierEntry memory two, bytes32 twoId) = _register(yes, address(0), 2, OUTPUT_SIZE, 100_000, bytes32(0));
         IAuthCaptureEscrow.PaymentInfo memory q = _policyPayment(serverAuthorizer, address(0), twoId, commitment);
-        bytes memory twoLanes = _proofData(serverAuthorizer, address(0), twoId, commitment, two, output, proof);
+        bytes memory twoLanes =
+            _proofData(serverAuthorizer, address(0), twoId, commitment, two, yes, address(0), 100_000, output, proof);
         assertEq(_status(q, twoLanes), PolicyStatus.PROOF_INVALID, "a two-lane entry for one commitment");
     }
 

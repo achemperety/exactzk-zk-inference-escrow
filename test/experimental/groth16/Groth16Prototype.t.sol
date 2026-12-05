@@ -27,8 +27,8 @@ abstract contract Groth16Base is SoloSettlementBase, GasMeter {
         super.setUp();
         g16 = new Groth16Verifier();
         g16Adapter = new Groth16Adapter();
-        g16Entry = _entry(address(g16Adapter), address(g16), 1, OUTPUT_SIZE, G16_VERIFY_GAS, Groth16Fixture.VK_HASH);
-        g16Id = registry.register(g16Entry);
+        (g16Entry, g16Id) =
+            _register(address(g16Adapter), address(g16), 1, OUTPUT_SIZE, G16_VERIFY_GAS, Groth16Fixture.VK_HASH);
     }
 
     function _g16Terms(bytes32 salt) internal view returns (Terms memory t) {
@@ -46,7 +46,18 @@ abstract contract Groth16Base is SoloSettlementBase, GasMeter {
     function _settleData(bytes memory proof_) internal view returns (bytes memory) {
         Terms memory t = _g16Terms("g16");
         return abi.encodeCall(
-            SoloSettlement.settle, (t, g16Entry, VALID_BEFORE, _signPayment(t), Groth16Fixture.output(), proof_)
+            SoloSettlement.settle,
+            (
+                t,
+                g16Entry,
+                address(g16Adapter),
+                address(g16),
+                G16_VERIFY_GAS,
+                VALID_BEFORE,
+                _signPayment(t),
+                Groth16Fixture.output(),
+                proof_
+            )
         );
     }
 
@@ -62,6 +73,7 @@ contract Groth16AdapterTest is Groth16Base {
         vm.cool(address(g16));
         bool ok = g16Adapter.verify(
             address(g16),
+            Groth16Fixture.VK_HASH,
             OUTPUT_SIZE,
             _commitments(Groth16Fixture.COMMITMENT),
             Groth16Fixture.output(),
@@ -76,7 +88,12 @@ contract Groth16AdapterTest is Groth16Base {
         p[40] ^= 0x01;
         assertFalse(
             g16Adapter.verify(
-                address(g16), OUTPUT_SIZE, _commitments(Groth16Fixture.COMMITMENT), Groth16Fixture.output(), p
+                address(g16),
+                Groth16Fixture.VK_HASH,
+                OUTPUT_SIZE,
+                _commitments(Groth16Fixture.COMMITMENT),
+                Groth16Fixture.output(),
+                p
             )
         );
     }
@@ -86,7 +103,12 @@ contract Groth16AdapterTest is Groth16Base {
         o[31] ^= 0x01;
         assertFalse(
             g16Adapter.verify(
-                address(g16), OUTPUT_SIZE, _commitments(Groth16Fixture.COMMITMENT), o, Groth16Fixture.proof()
+                address(g16),
+                Groth16Fixture.VK_HASH,
+                OUTPUT_SIZE,
+                _commitments(Groth16Fixture.COMMITMENT),
+                o,
+                Groth16Fixture.proof()
             )
         );
     }
@@ -94,7 +116,12 @@ contract Groth16AdapterTest is Groth16Base {
     function test_g16_adapter_rejects_another_commitment() public view {
         assertFalse(
             g16Adapter.verify(
-                address(g16), OUTPUT_SIZE, _commitments(commitment), Groth16Fixture.output(), Groth16Fixture.proof()
+                address(g16),
+                Groth16Fixture.VK_HASH,
+                OUTPUT_SIZE,
+                _commitments(commitment),
+                Groth16Fixture.output(),
+                Groth16Fixture.proof()
             )
         );
     }
@@ -119,7 +146,7 @@ contract Groth16SettleFirstTest is Groth16Base {
         TxGas memory g = _measure(address(settlement), _settleData(Groth16Fixture.proof()), _coldG16());
         _log("Groth16 settle, first payment to the provider", g);
         assertEq(token.balanceOf(provider), AMOUNT, "the measured call paid");
-        assertLe(g.total, 390_300, "pin: measured 390,065");
+        assertLe(g.total, 390_200, "pin: measured 389,937");
     }
 }
 
@@ -135,6 +162,6 @@ contract Groth16SettleSteadyTest is Groth16Base {
         TxGas memory g = _measure(address(settlement), _settleData(Groth16Fixture.proof()), _coldG16());
         _log("Groth16 settle, steady", g);
         assertEq(token.balanceOf(provider), AMOUNT + 1, "the measured call paid");
-        assertLe(g.total, 373_200, "pin: measured 372,965");
+        assertLe(g.total, 373_100, "pin: measured 372,837");
     }
 }

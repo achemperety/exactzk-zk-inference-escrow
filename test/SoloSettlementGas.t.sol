@@ -28,13 +28,15 @@ abstract contract SoloGasBase is SoloSettlementBase, GasMeter {
     function _cold() internal view returns (address[] memory a) {
         a = new address[](7);
         (a[0], a[1], a[2], a[3], a[4], a[5], a[6]) =
-        (address(settlement), address(token), address(registry), address(adapter), SOLO, payer, provider);
+        (address(settlement), address(token), address(registry), address(adapterV4), SOLO, payer, provider);
     }
 
     function _settleTx() internal returns (TxGas memory) {
         Terms memory t = _terms("gas");
-        bytes memory data =
-            abi.encodeCall(SoloSettlement.settle, (t, soloEntry, VALID_BEFORE, _signPayment(t), output, proof));
+        bytes memory data = abi.encodeCall(
+            SoloSettlement.settle,
+            (t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, VALID_BEFORE, _signPayment(t), output, proof)
+        );
         return _measure(address(settlement), data, _cold());
     }
 
@@ -47,7 +49,10 @@ abstract contract SoloGasBase is SoloSettlementBase, GasMeter {
     }
 
     function _releaseTx() internal returns (TxGas memory) {
-        bytes memory data = abi.encodeCall(SoloSettlement.release, (_terms("gas"), soloEntry, output, proof));
+        bytes memory data = abi.encodeCall(
+            SoloSettlement.release,
+            (_terms("gas"), soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof)
+        );
         return _measure(address(settlement), data, _cold());
     }
 
@@ -64,7 +69,7 @@ contract SoloGasFirstTest is SoloGasBase {
         _log("settle, first payment to the provider", g);
         assertEq(token.balanceOf(provider), AMOUNT, "the measured call paid");
         assertLe(g.total, ONE_TX_TARGET, "target");
-        assertLe(g.total, 764_900, "pin: measured 764,628");
+        assertLe(g.total, 765_300, "pin: measured 765,078");
     }
 
     function test_gas_open_first_lock_held_by_the_contract() public {
@@ -72,7 +77,7 @@ contract SoloGasFirstTest is SoloGasBase {
         _log("open, first lock held by the contract", g);
         assertEq(token.balanceOf(address(settlement)), AMOUNT, "the measured call locked");
         assertLe(g.total, OPEN_LIMIT, "open limit");
-        assertLe(g.total, OPEN_FIRST_PIN, "pin: measured 115,078");
+        assertLe(g.total, OPEN_FIRST_PIN, "pin: measured 115,125");
     }
 }
 
@@ -89,7 +94,7 @@ contract SoloGasSteadyTest is SoloGasBase {
         _log("settle, steady", g);
         assertEq(token.balanceOf(provider), AMOUNT + 1, "the measured call paid");
         assertLe(g.total, ONE_TX_TARGET, "target");
-        assertLe(g.total, 747_800, "pin: measured 747,528");
+        assertLe(g.total, 748_200, "pin: measured 747,978");
     }
 
     function test_gas_open_steady() public {
@@ -97,7 +102,7 @@ contract SoloGasSteadyTest is SoloGasBase {
         _log("open, steady", g);
         assertEq(token.balanceOf(address(settlement)), AMOUNT + 1, "the measured call locked");
         assertLe(g.total, OPEN_LIMIT, "open limit");
-        assertLe(g.total, OPEN_STEADY_PIN, "pin: measured 97,978");
+        assertLe(g.total, OPEN_STEADY_PIN, "pin: measured 98,025");
     }
 }
 
@@ -114,7 +119,7 @@ contract SoloGasReleaseFirstTest is SoloGasBase {
         emit log_named_uint("escrow flow, first: open pin + release", OPEN_FIRST_PIN + g.total);
         assertEq(token.balanceOf(provider), AMOUNT, "the measured call paid");
         assertLe(OPEN_FIRST_PIN + g.total, ESCROW_TOTAL_LIMIT, "escrow total limit");
-        assertLe(g.total, 726_800, "pin: measured 726,516");
+        assertLe(g.total, 727_100, "pin: measured 726,885");
     }
 
     function test_gas_refund_last_lock() public {
@@ -140,7 +145,7 @@ contract SoloGasReleaseSteadyTest is SoloGasBase {
         emit log_named_uint("escrow flow, steady: open pin + release", OPEN_STEADY_PIN + g.total);
         assertEq(token.balanceOf(provider), AMOUNT + 1, "the measured call paid");
         assertLe(OPEN_STEADY_PIN + g.total, ESCROW_TOTAL_LIMIT, "escrow total limit");
-        assertLe(g.total, 714_500, "pin: measured 714,216");
+        assertLe(g.total, 714_800, "pin: measured 714,585");
     }
 
     function test_gas_refund_steady() public {

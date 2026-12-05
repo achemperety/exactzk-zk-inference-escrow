@@ -62,7 +62,19 @@ contract ChannelSettlementTest is ChannelSettlementBase {
             frames = bytes.concat(frames, _k8Frame(cs, i, 1));
         }
         vm.recordLogs();
-        settlement.settleBatch(k8PaddedEntry, set, K8_PADDED_INDEX, cs, frames, k8Commitments, k8Outputs, k8Proof);
+        settlement.settleBatch(
+            k8PaddedEntry,
+            address(adapterV4),
+            K8,
+            K8_VERIFY_GAS_V2,
+            set,
+            K8_PADDED_INDEX,
+            cs,
+            frames,
+            k8Commitments,
+            k8Outputs,
+            k8Proof
+        );
         (uint256 total, bytes memory results) = _batchSettled();
 
         bytes memory expected = _results(8);
@@ -131,7 +143,9 @@ contract ChannelSettlementTest is ChannelSettlementBase {
         p[100] = bytes1(uint8(p[100]) ^ 0xff);
         bytes memory frames = _k8Frames(cs, 1);
         vm.expectRevert(ChannelSettlement.ProofInvalid.selector);
-        settlement.settleBatch(k8Entry, set, K8_INDEX, cs, frames, k8Commitments, k8Outputs, p);
+        settlement.settleBatch(
+            k8Entry, address(adapterV4), K8, K8_VERIFY_GAS_V2, set, K8_INDEX, cs, frames, k8Commitments, k8Outputs, p
+        );
     }
 
     function test_v1_10_the_solo_proof_settles_one_voucher_through_the_channels_solo_entry() public {
@@ -189,10 +203,10 @@ contract ChannelSettlementTest is ChannelSettlementBase {
     }
 
     function test_v1_14_a_verifier_that_is_not_registered_settles_nothing_until_anyone_registers_it() public {
-        // The solo circuit under another gas allowance: a different entry, so a different id.
+        // The solo circuit under another gas floor: a different entry, so a different id.
         VerifierEntry memory e = soloEntry;
-        e.verifyGas = SOLO_VERIFY_GAS + 1;
-        bytes32 id = registry.computeId(adapter.proofSystem(), e);
+        e.minVerifyGas = SOLO_VERIFY_GAS_V2 + 1;
+        bytes32 id = registry.computeId(adapterV4.proofSystem(), e);
         bytes32[] memory s = new bytes32[](1);
         s[0] = id;
 
@@ -210,11 +224,17 @@ contract ChannelSettlementTest is ChannelSettlementBase {
         );
 
         vm.expectRevert(abi.encodeWithSelector(ChannelSettlement.VerifierUnavailable.selector, id));
-        settlement.settleBatch(e, s, 0, cs, frame, soloCommitments, soloOutput, soloProof);
+        settlement.settleBatch(
+            e, address(adapterV4), SOLO, e.minVerifyGas, s, 0, cs, frame, soloCommitments, soloOutput, soloProof
+        );
 
         vm.prank(stranger);
-        assertEq(registry.register(e), id, "anyone registers the same content under the same id");
-        settlement.settleBatch(e, s, 0, cs, frame, soloCommitments, soloOutput, soloProof);
+        assertEq(
+            registry.register(e, address(adapterV4), SOLO), id, "anyone registers the same content under the same id"
+        );
+        settlement.settleBatch(
+            e, address(adapterV4), SOLO, e.minVerifyGas, s, 0, cs, frame, soloCommitments, soloOutput, soloProof
+        );
         assertEq(_seqOf(_channelId(c)), 1, "settled once registered");
     }
 
@@ -302,7 +322,19 @@ contract ChannelSettlementTest is ChannelSettlementBase {
             frames = bytes.concat(frames, i == 4 ? _k8Frame(cs, 4, 2) : _k8Frame(cs, i, 1));
         }
         vm.recordLogs();
-        settlement.settleBatch(k8PaddedEntry, set, K8_PADDED_INDEX, cs, frames, k8Commitments, k8Outputs, k8Proof);
+        settlement.settleBatch(
+            k8PaddedEntry,
+            address(adapterV4),
+            K8,
+            K8_VERIFY_GAS_V2,
+            set,
+            K8_PADDED_INDEX,
+            cs,
+            frames,
+            k8Commitments,
+            k8Outputs,
+            k8Proof
+        );
         Vm.Log[] memory logs = vm.getRecordedLogs();
         (uint256 total, bytes memory results) = _resultsIn(logs);
 
@@ -394,7 +426,17 @@ contract ChannelSettlementTest is ChannelSettlementBase {
         bytes32 id = _open(cs[0], payerKeys[0], DEPOSIT);
         vm.recordLogs();
         settlement.settleBatch(
-            k8Entry, set, K8_INDEX, cs, _singleChannelFrames(cs[0], 0), k8Commitments, k8Outputs, k8Proof
+            k8Entry,
+            address(adapterV4),
+            K8,
+            K8_VERIFY_GAS_V2,
+            set,
+            K8_INDEX,
+            cs,
+            _singleChannelFrames(cs[0], 0),
+            k8Commitments,
+            k8Outputs,
+            k8Proof
         );
         Vm.Log[] memory logs = vm.getRecordedLogs();
         (uint256 total, bytes memory results) = _resultsIn(logs);
@@ -567,14 +609,38 @@ contract ChannelSettlementTest is ChannelSettlementBase {
         ChannelConfig[] memory cs = _openEight("idx");
         bytes memory frames = _k8Frames(cs, 1);
         vm.expectRevert(ChannelSettlement.VerifierNotInSet.selector);
-        settlement.settleBatch(k8Entry, set, set.length, cs, frames, k8Commitments, k8Outputs, k8Proof);
+        settlement.settleBatch(
+            k8Entry,
+            address(adapterV4),
+            K8,
+            K8_VERIFY_GAS_V2,
+            set,
+            set.length,
+            cs,
+            frames,
+            k8Commitments,
+            k8Outputs,
+            k8Proof
+        );
     }
 
     function test_an_entry_that_is_not_the_named_verifiers_reverts() public {
         ChannelConfig[] memory cs = _openEight("entry");
         bytes memory frames = _k8Frames(cs, 1);
         vm.expectRevert(abi.encodeWithSelector(ChannelSettlement.VerifierUnavailable.selector, k8Id));
-        settlement.settleBatch(k8PaddedEntry, set, K8_INDEX, cs, frames, k8Commitments, k8Outputs, k8Proof);
+        settlement.settleBatch(
+            k8PaddedEntry,
+            address(adapterV4),
+            K8,
+            K8_VERIFY_GAS_V2,
+            set,
+            K8_INDEX,
+            cs,
+            frames,
+            k8Commitments,
+            k8Outputs,
+            k8Proof
+        );
     }
 
     function test_frames_that_do_not_parse_revert() public {
@@ -599,7 +665,19 @@ contract ChannelSettlementTest is ChannelSettlementBase {
         ChannelConfig[] memory cs = _openEight("gas");
         bytes memory frames = _k8Frames(cs, 1);
         vm.expectPartialRevert(ProofCheck.InsufficientGasForVerifier.selector);
-        settlement.settleBatch{gas: 600_000}(k8Entry, set, K8_INDEX, cs, frames, k8Commitments, k8Outputs, k8Proof);
+        settlement.settleBatch{gas: 600_000}(
+            k8Entry,
+            address(adapterV4),
+            K8,
+            K8_VERIFY_GAS_V2,
+            set,
+            K8_INDEX,
+            cs,
+            frames,
+            k8Commitments,
+            k8Outputs,
+            k8Proof
+        );
     }
 
     function test_a_settled_lane_writes_only_its_channel_slot_and_the_batch_one_accrual() public {
@@ -634,10 +712,10 @@ contract ChannelSettlementTest is ChannelSettlementBase {
     }
 
     function test_a_zero_commitment_is_not_padding_when_the_entry_declares_none() public {
-        VerifierEntry memory e =
-            _entry(address(new AlwaysTrueAdapter()), address(0), 1, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
+        address alwaysTrue = address(new AlwaysTrueAdapter());
+        VerifierEntry memory e = _entry(alwaysTrue, address(0), 1, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
         bytes32[] memory s = new bytes32[](1);
-        s[0] = registry.register(e);
+        s[0] = registry.register(e, alwaysTrue, address(0));
         ChannelConfig[] memory cs = new ChannelConfig[](1);
         cs[0] = _config(payers[0], "zero");
         cs[0].verifierSetHash = keccak256(abi.encodePacked(s));
@@ -647,7 +725,9 @@ contract ChannelSettlementTest is ChannelSettlementBase {
         bytes memory frame =
             _frame(0, 1, AMOUNT, PROVE_BY, _voucher(payerKeys[0], id, 1, AMOUNT, AMOUNT, bytes32(0), PROVE_BY));
         vm.recordLogs();
-        settlement.settleBatch(e, s, 0, cs, frame, zero, new bytes(OUTPUT_SIZE), "");
+        settlement.settleBatch(
+            e, alwaysTrue, address(0), SOLO_VERIFY_GAS, s, 0, cs, frame, zero, new bytes(OUTPUT_SIZE), ""
+        );
         (uint256 total, bytes memory results) = _batchSettled();
         assertEq(results, _results(1), "settled, not padding");
         assertEq(total, AMOUNT, "paid");
@@ -739,7 +819,19 @@ contract ChannelSettlementTest is ChannelSettlementBase {
     }
 
     function _settleSolo(ChannelConfig[] memory cs, bytes memory frame) internal {
-        settlement.settleBatch(soloEntry, set, SOLO_INDEX, cs, frame, soloCommitments, soloOutput, soloProof);
+        settlement.settleBatch(
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            set,
+            SOLO_INDEX,
+            cs,
+            frame,
+            soloCommitments,
+            soloOutput,
+            soloProof
+        );
     }
 
     function _resultsIn(Vm.Log[] memory logs) internal pure returns (uint256 total, bytes memory results) {

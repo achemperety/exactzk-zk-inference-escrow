@@ -22,8 +22,9 @@ const deployment = {
   verifierIds: { solo: s.verifierId, k8: s.verifierId },
 } as unknown as Deployment;
 const OTHER: Hex = `0x${"ab".repeat(32)}`;
-// The local node's published default account 1: a public test key, worthless on any real network.
-const payer = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
+// A fresh throwaway key drawn by clients/e2e/run.sh for this run, funded on the local node only.
+if (!process.env.X402_PAYER_KEY) throw new Error("X402_PAYER_KEY is not set: run this through clients/e2e/run.sh");
+const payer = privateKeyToAccount(process.env.X402_PAYER_KEY as `0x${string}`);
 const pub = createPublicClient({ chain: baseSepolia, transport: http(RPC) });
 const balance = (a: Address) => pub.readContract({ address: USDC, abi: ABI.token, functionName: "balanceOf", args: [a] });
 // The test token has no name() or version(); its ERC-712 domain is USDC's.

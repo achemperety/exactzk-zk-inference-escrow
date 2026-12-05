@@ -39,7 +39,7 @@ contract Vector8183ExpiredTest is ProofCoreBase {
         deployCodeTo("MockERC20.sol:MockERC20", USDC);
         evaluator = new ProofEvaluator8183(registry);
         script = new Vector8183ExpiredHarness();
-        script.expect(Vector8183Expired.Target(84532, USDC, evaluator, soloId));
+        script.expect(Vector8183Expired.Target(84532, USDC, evaluator, soloId, address(adapterV4), SOLO));
         vm.setEnv("VECTOR_FUNDER_KEY", vm.toString(bytes32(FUNDER_KEY)));
         vm.setEnv("VECTOR_CLIENT_KEY", vm.toString(bytes32(CLIENT_KEY)));
         vm.setEnv("VECTOR_PROVIDER_KEY", vm.toString(bytes32(PROVIDER_KEY)));
@@ -80,7 +80,9 @@ contract Vector8183ExpiredTest is ProofCoreBase {
         uint256 jobId = script.openAndSubmit(acp);
         (bytes32[] memory c, bytes memory o, bytes memory p) = _solo();
         assertEq(evaluator.terms(address(acp), jobId).inputCommitment, c[0], "the stored proof's commitment");
-        evaluator.evaluate(address(acp), jobId, registry.entry(soloId), o, p);
+        evaluator.evaluate(
+            address(acp), jobId, registry.entry(soloId), address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, o, p
+        );
         assertEq(uint8(acp.getJob(jobId).status), uint8(AgenticCommerce.JobStatus.Completed), "Completed");
     }
 }

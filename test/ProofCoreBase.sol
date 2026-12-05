@@ -10,6 +10,7 @@ import {IVerifierRegistry, VerifierEntry} from "../src/IVerifierRegistry.sol";
 import {VerifierRegistry} from "../src/VerifierRegistry.sol";
 import {Halo2EzklAdapter} from "../src/Halo2EzklAdapter.sol";
 import {Halo2EzklAdapterV2} from "../src/Halo2EzklAdapterV2.sol";
+import {Halo2EzklAdapterV4} from "../src/Halo2EzklAdapterV4.sol";
 import {ProofStatus} from "../src/ProofCheck.sol";
 import {ProofCheckHarness} from "./mocks/Mocks.sol";
 
@@ -17,8 +18,9 @@ interface IHalo2Verifier {
     function verifyProof(bytes calldata proof, uint256[] calldata instances) external returns (bool);
 }
 
-/// Shared setup: the two pinned verifiers, the registry, the EZKL adapter, and both circuits
-/// registered.
+/// Shared setup: the two pinned verifiers, the registry, the EZKL adapters, and both circuits
+/// registered. Entries hold code hashes only: every check is told which copies to run (`adapter`,
+/// `target`) and how much gas to hand the adapter, as a presenter would.
 abstract contract ProofCoreBase is Test {
     address internal constant SOLO = address(0x5010);
     address internal constant K8 = address(0x5080);
@@ -31,14 +33,19 @@ abstract contract ProofCoreBase is Test {
     uint256 internal constant SOLO_DIRECT_GAS = 577_544;
     uint256 internal constant K8_DIRECT_GAS = 635_807;
 
-    // Gas the registry entries hand to the adapter.
+    // Gas of the v3.0.0-testnet entries (the deployed `Halo2EzklAdapter`), now their floor.
     uint32 internal constant SOLO_VERIFY_GAS = 600_000;
     uint32 internal constant K8_VERIFY_GAS = 660_000;
-    /// Allowances of the entries for `Halo2EzklAdapterV2`: at least 1.10 times the verifier's valid
-    /// path on a first call (cold accounts), so that a genuine rejection leaves more than 1/16 of
-    /// the allowance unspent (docs/known-issues/2026-11-out-of-gas-as-invalid.md).
+    /// Floors of the entries for `Halo2EzklAdapterV2` and `Halo2EzklAdapterV4`: at least 1.10 times
+    /// the verifier's valid path on a first call (cold accounts), so that a genuine rejection leaves
+    /// more than 1/16 of the gas unspent (docs/known-issues/2026-11-out-of-gas-as-invalid.md). The
+    /// tests present exactly this amount unless they say otherwise.
     uint32 internal constant SOLO_VERIFY_GAS_V2 = 645_000;
     uint32 internal constant K8_VERIFY_GAS_V2 = 712_000;
+
+    /// ERC-8535's reference ids: `Halo2EzklAdapterV4` with the floors above (test/ReferenceIds.t.sol).
+    bytes32 internal constant SOLO_ID_V4 = 0x40936d83e9f1a91879f4a738b1c0aceb68560c1a530bb28c2e2e17acedc00384;
+    bytes32 internal constant K8_ID_V4 = 0xcbd9f7020d1ba5defffb6c80530dd5e7d2e17d72f12c69259ced773d9926683a;
 
     uint32 internal constant OUTPUT_SIZE = 320; // 10 field elements per lane
 
@@ -48,14 +55,21 @@ abstract contract ProofCoreBase is Test {
     VerifierRegistry internal registry;
     Halo2EzklAdapter internal adapter; // the deployed adapter (v3.0.0-testnet)
     Halo2EzklAdapterV2 internal adapterV2;
+    Halo2EzklAdapterV4 internal adapterV4; // the reference adapter (v3.2)
     ProofCheckHarness internal harness;
 
-    // The entries every consumer test runs against: adapter V2 with allowances sized for the 1/16
-    // rule, as v3.1 registers them.
+    // The entries every consumer test runs against: ERC-8535's reference entries, adapter V4 with
+    // floors sized for the 1/16 rule, as v3.2 registers them.
     VerifierEntry internal soloEntry;
     VerifierEntry internal k8Entry;
     bytes32 internal soloId;
     bytes32 internal k8Id;
+    // The entries v3.1 registered: adapter V2, the same floors. Immutable; kept for the tests of
+    // the earlier adapter.
+    VerifierEntry internal soloEntryV2;
+    VerifierEntry internal k8EntryV2;
+    bytes32 internal soloIdV2;
+    bytes32 internal k8IdV2;
     // The entries registered on the testnet for v3.0.0-testnet: the deployed adapter, 600,000 and
     // 660,000. Immutable; kept for the deployment tests and docs/known-issues.
     VerifierEntry internal soloEntryV1;
@@ -69,34 +83,48 @@ abstract contract ProofCoreBase is Test {
         registry = new VerifierRegistry();
         adapter = new Halo2EzklAdapter();
         adapterV2 = new Halo2EzklAdapterV2();
+        adapterV4 = new Halo2EzklAdapterV4();
         harness = new ProofCheckHarness(registry);
 
-        soloEntryV1 = _entry(address(adapter), SOLO, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
-        k8EntryV1 = _entry(address(adapter), K8, 8, OUTPUT_SIZE, K8_VERIFY_GAS, K8_VK_HASH);
-        soloIdV1 = registry.register(soloEntryV1);
-        k8IdV1 = registry.register(k8EntryV1);
-        soloEntry = _entry(address(adapterV2), SOLO, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS_V2, SOLO_VK_HASH);
-        k8Entry = _entry(address(adapterV2), K8, 8, OUTPUT_SIZE, K8_VERIFY_GAS_V2, K8_VK_HASH);
-        soloId = registry.register(soloEntry);
-        k8Id = registry.register(k8Entry);
+        (soloEntryV1, soloIdV1) = _register(address(adapter), SOLO, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
+        (k8EntryV1, k8IdV1) = _register(address(adapter), K8, 8, OUTPUT_SIZE, K8_VERIFY_GAS, K8_VK_HASH);
+        (soloEntryV2, soloIdV2) = _register(address(adapterV2), SOLO, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS_V2, SOLO_VK_HASH);
+        (k8EntryV2, k8IdV2) = _register(address(adapterV2), K8, 8, OUTPUT_SIZE, K8_VERIFY_GAS_V2, K8_VK_HASH);
+        (soloEntry, soloId) = _register(address(adapterV4), SOLO, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS_V2, SOLO_VK_HASH);
+        (k8Entry, k8Id) = _register(address(adapterV4), K8, 8, OUTPUT_SIZE, K8_VERIFY_GAS_V2, K8_VK_HASH);
     }
 
-    function _entry(address adapter_, address target, uint32 lanes, uint32 outputSize, uint32 verifyGas, bytes32 vkHash)
-        internal
-        view
-        returns (VerifierEntry memory)
-    {
+    /// An entry for the code at `adapter_` and `target` (`address(0)` for none). Holds no address.
+    function _entry(
+        address adapter_,
+        address target,
+        uint32 lanes,
+        uint32 outputSize,
+        uint32 minVerifyGas,
+        bytes32 vkHash
+    ) internal view returns (VerifierEntry memory) {
         return VerifierEntry({
-            adapter: adapter_,
             lanes: lanes,
             outputSize: outputSize,
-            verifyGas: verifyGas,
-            target: target,
+            minVerifyGas: minVerifyGas,
             adapterCodeHash: adapter_.codehash,
             targetCodeHash: target == address(0) ? bytes32(0) : target.codehash,
             vkHash: vkHash,
             emptyLane: bytes32(0)
         });
+    }
+
+    /// `_entry`, registered with `adapter_` and `target` shown as the live copies.
+    function _register(
+        address adapter_,
+        address target,
+        uint32 lanes,
+        uint32 outputSize,
+        uint32 minVerifyGas,
+        bytes32 vkHash
+    ) internal returns (VerifierEntry memory e, bytes32 id) {
+        e = _entry(adapter_, target, lanes, outputSize, minVerifyGas, vkHash);
+        id = registry.register(e, adapter_, target);
     }
 
     /// Split a generated verifier's instance array into what an adapter is given.
@@ -140,6 +168,17 @@ abstract contract ProofCoreBase is Test {
         assembly ("memory-safe") {
             value := mload(add(add(data, 0x20), mul(index, 0x20)))
         }
+    }
+
+    /// A new account holding `runtime` unchanged: another copy of registered code, as anyone can
+    /// deploy one.
+    function _copy(bytes memory runtime) internal returns (address a) {
+        // PUSH3 length DUP1 PUSH1 0x0b PUSH0 CODECOPY PUSH0 RETURN, then the code.
+        bytes memory init = abi.encodePacked(hex"62", uint24(runtime.length), hex"80600b5f395ff3", runtime);
+        assembly ("memory-safe") {
+            a := create(0, add(init, 0x20), mload(init))
+        }
+        assertEq(keccak256(a.code), keccak256(runtime), "copy");
     }
 
     function _assertStatus(ProofStatus actual, ProofStatus expected) internal pure {

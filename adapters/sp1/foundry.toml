@@ -1,0 +1,25 @@
+# An ERC-8535 adapter for SP1, not part of the draft or its assets. Compiler settings are those of the
+# ERC's assets and of this repository's root foundry.toml. The SP1 verifiers are not compiled here:
+# the tests deploy the runtime code that is on Ethereum mainnet (fixtures/SP1Fixtures.sol). The check
+# and the registry are this repository's src/, byte-identical to the ERC's assets at 3400678a.
+[profile.default]
+src = "src"
+test = "test"
+libs = []
+allow_paths = ["../.."]
+remappings = [
+    "forge-std/=../../lib/forge-std/src/",
+    "erc8535/=../../src/",
+    "fixtures/=fixtures/",
+]
+solc = "0.8.28"
+evm_version = "osaka"
+optimizer = true
+optimizer_runs = 1_000_000
+via_ir = true
+bytecode_hash = "none"
+cbor_metadata = false
+gas_limit = "18446744073709551615"
+
+[fmt]
+line_length = 120

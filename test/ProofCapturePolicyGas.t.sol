@@ -61,7 +61,7 @@ abstract contract ProofCapturePolicyGasBase is ProofCapturePolicyBase, GasMeter 
             COLLECTOR,
             TOKEN,
             address(registry),
-            address(adapter),
+            address(adapterV4),
             SOLO,
             payer,
             receiver,
@@ -99,21 +99,21 @@ contract ProofCapturePolicyGasSteadyTest is ProofCapturePolicyGasBase {
         _log("authorize through the policy operator, steady", g);
         (uint120 held,) = _held(toAuthorize);
         assertEq(held, AMOUNT, "the measured call placed the hold");
-        assertLe(g.total, 126_700, "pin: measured 126,385");
+        assertLe(g.total, 126_700, "pin: measured 126,408");
     }
 
     function test_gas_capture_with_policy_steady() public {
         TxGas memory g = _captureTx();
         _log("captureWithPolicy, steady", g);
         assertEq(token.balanceOf(receiver), receiverBefore + AMOUNT, "the measured call paid");
-        assertLe(g.total, 740_200, "pin: measured 739,872");
+        assertLe(g.total, 741_000, "pin: measured 740,761");
     }
 
     function test_gas_charge_with_policy_steady() public {
         TxGas memory g = _chargeTx();
         _log("chargeWithPolicy, steady", g);
         assertEq(token.balanceOf(receiver), receiverBefore + AMOUNT, "the measured call paid");
-        assertLe(g.total, 817_100, "pin: measured 816,774");
+        assertLe(g.total, 817_900, "pin: measured 817,639");
     }
 }
 

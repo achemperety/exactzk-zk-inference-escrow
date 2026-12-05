@@ -48,14 +48,17 @@ class TestServer(ProofGatedMiddleware):
         return status, body, headers
 
     def entry_for(self, body):
-        e = self.entry
-        return e[:3] + (e[3] + 1,) + e[4:] if body.get("serve") == "wrong-entry" else e
+        e = self.entry  # (lanes, outputSize, minVerifyGas, …): another minVerifyGas is another entry
+        return e[:2] + (e[2] + 1,) + e[3:] if body.get("serve") == "wrong-entry" else e
 
 
 def main():
     d = json.load(open(os.path.join(ROOT, "x402", ".state", "deployment.json")))
     w3 = Web3(Web3.HTTPProvider(os.environ.get("RPC_URL", "http://127.0.0.1:8545")))
-    deployment = {"contracts": {"SoloSettlement": d["settlement"], "AuthCaptureProofOperator": d["operator"], "VerifierRegistry": d["registry"]}}
+    deployment = {"contracts": {
+        "SoloSettlement": d["settlement"], "AuthCaptureProofOperator": d["operator"], "VerifierRegistry": d["registry"],
+        "Halo2EzklAdapterV4": d["adapter"], "soloVerifier": d["target"],
+    }}
     stored = published_prover(os.path.join(ROOT, "clients", "ts", "published", "solo-proof.json"))
 
     def prove(body):
@@ -66,7 +69,9 @@ def main():
             commitment = commitment[:31] + bytes([commitment[31] ^ 1])
         return commitment, output, proof
 
-    mw = TestServer(w3=w3, sender=w3.eth.accounts[0], deployment=deployment, verifier_id=d["verifierId"],
+    # A fresh throwaway key drawn by clients/e2e/run.sh for this run, funded on the local node only.
+    sender = w3.eth.account.from_key(os.environ["X402_SERVER_KEY"])
+    mw = TestServer(w3=w3, sender=sender, deployment=deployment, verifier_id=d["verifierId"],
                     price=1_000_000, pay_to=d["payTo"], prove=prove,
                     token_domain={"name": "USD Coin", "version": "2"})  # the test token has no name()
     print("server: listening on 127.0.0.1:8402", flush=True)

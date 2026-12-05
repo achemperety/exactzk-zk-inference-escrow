@@ -35,8 +35,7 @@ abstract contract ChannelK16Base is ChannelSettlementBase, GasMeter {
     function setUp() public virtual override {
         super.setUp();
         vm.etch(K16, FixturesK16.verifierBytecode());
-        k16Entry = _entry(address(adapter), K16, 16, OUTPUT_SIZE, K16_VERIFY_GAS, K16_VK_HASH);
-        k16Id = registry.register(k16Entry);
+        (k16Entry, k16Id) = _register(address(adapterV4), K16, 16, OUTPUT_SIZE, K16_VERIFY_GAS, K16_VK_HASH);
         set.push(k16Id);
         setHash = keccak256(abi.encodePacked(set));
         (k16Commitments, k16Outputs) = _split(FixturesK16.instances(), 16);
@@ -49,17 +48,43 @@ abstract contract ChannelK16Base is ChannelSettlementBase, GasMeter {
 
     function _coldK16() internal view returns (address[] memory a) {
         a = new address[](5);
-        (a[0], a[1], a[2], a[3], a[4]) = (address(settlement), address(registry), address(adapter), K16, address(token));
+        (a[0], a[1], a[2], a[3], a[4]) =
+        (address(settlement), address(registry), address(adapterV4), K16, address(token));
     }
 
     function _k16Call(ChannelConfig[] memory cs, bytes memory frames) internal view returns (bytes memory) {
         return abi.encodeCall(
-            ChannelSettlement.settleBatch, (k16Entry, set, K16_INDEX, cs, frames, k16Commitments, k16Outputs, k16Proof)
+            ChannelSettlement.settleBatch,
+            (
+                k16Entry,
+                address(adapterV4),
+                K16,
+                uint256(K16_VERIFY_GAS),
+                set,
+                K16_INDEX,
+                cs,
+                frames,
+                k16Commitments,
+                k16Outputs,
+                k16Proof
+            )
         );
     }
 
     function _settleK16(ChannelConfig[] memory cs, bytes memory frames) internal {
-        settlement.settleBatch(k16Entry, set, K16_INDEX, cs, frames, k16Commitments, k16Outputs, k16Proof);
+        settlement.settleBatch(
+            k16Entry,
+            address(adapterV4),
+            K16,
+            K16_VERIFY_GAS,
+            set,
+            K16_INDEX,
+            cs,
+            frames,
+            k16Commitments,
+            k16Outputs,
+            k16Proof
+        );
     }
 
     function _openSixteen(bytes32 saltBase) internal returns (ChannelConfig[] memory cs) {
@@ -130,7 +155,7 @@ contract ChannelGasK16FirstTest is ChannelK16Base {
         TxGas memory g = _measure(address(settlement), data, _coldK16());
         _log("K=16, sixteen new channels, provider's first accrual", g);
         assertEq(settlement.accrued(provider, address(token)), 16 * AMOUNT, "the measured call settled every lane");
-        assertLe(g.total, 1_154_200, "pin: measured 1,154,183");
+        assertLe(g.total, 1_155_100, "pin: measured 1,154,826");
     }
 }
 
@@ -151,7 +176,7 @@ contract ChannelGasK16SteadyTest is ChannelK16Base {
         emit log_named_uint("K=16, steady, per request", g.total / 16);
         assertEq(settlement.accrued(provider, address(token)), 32 * AMOUNT, "the measured call settled every lane");
         assertLe(g.total, K16_STEADY_ACCEPTANCE, "acceptance: K=16 steady <= 1,170,000");
-        assertLe(g.total, 1_137_200, "pin: measured 1,137,131");
+        assertLe(g.total, 1_138_000, "pin: measured 1,137,750");
     }
 }
 
@@ -171,7 +196,7 @@ contract ChannelGasK16SingleChannelFirstTest is ChannelK16Base {
         TxGas memory g = _measure(address(settlement), data, _coldK16());
         _log("K=16, one channel, first batch", g);
         assertEq(settlement.accrued(provider, address(token)), 16 * AMOUNT, "the measured call settled every lane");
-        assertLe(g.total, 1_050_400, "pin: measured 1,050,182");
+        assertLe(g.total, 1_051_200, "pin: measured 1,050,918");
     }
 }
 
@@ -193,6 +218,6 @@ contract ChannelGasK16SingleChannelSteadyTest is ChannelK16Base {
         _log("K=16, one channel, steady", g);
         emit log_named_uint("K=16, one channel, steady, per request", g.total / 16);
         assertEq(settlement.accrued(provider, address(token)), 32 * AMOUNT, "the measured call settled every lane");
-        assertLe(g.total, 1_033_300, "pin: measured 1,033,130");
+        assertLe(g.total, 1_034_000, "pin: measured 1,033,770");
     }
 }

@@ -66,7 +66,7 @@ contract ChannelGasRequestCloseTest is ChannelCloseGasBase {
         );
         _log("requestClose", g);
         assertEq(uint8(_stateOf(steadyC)), uint8(ChannelSettlement.State.Closing), "the measured call closed");
-        assertLe(g.total, 52_800, "pin: measured 52,541");
+        assertLe(g.total, 52_800, "pin: measured 52,519");
     }
 
     function _stateOf(ChannelConfig memory c) internal view returns (ChannelSettlement.State st) {
@@ -95,7 +95,7 @@ contract ChannelGasChallengeTest is ChannelCloseGasBase {
         _log("challengeClose", g);
         (, uint256 claimed,,) = settlement.closeState(_channelId(steadyC));
         assertEq(claimed, 3 * AMOUNT, "the measured call claimed");
-        assertLe(g.total, 41_500, "pin: measured 41,243");
+        assertLe(g.total, 41_500, "pin: measured 41,233");
     }
 
     function test_gas_challenge_close_raising_an_earlier_claim() public {
@@ -103,7 +103,7 @@ contract ChannelGasChallengeTest is ChannelCloseGasBase {
         _log("challengeClose, raising an earlier claim", g);
         (, uint256 claimed,,) = settlement.closeState(_channelId(firstC));
         assertEq(claimed, 5 * AMOUNT, "the measured call raised the claim");
-        assertLe(g.total, 41_500, "pin: measured 41,231");
+        assertLe(g.total, 41_500, "pin: measured 41,221");
     }
 }
 
@@ -120,14 +120,14 @@ contract ChannelGasFinalizeTest is ChannelCloseGasBase {
         TxGas memory g = _measure(payers[0], address(settlement), _finalizeData(steadyC), _cold());
         _log("finalizeClose, nothing held, steady", g);
         assertEq(token.balanceOf(payers[0]), before + DEPOSIT, "the measured call paid");
-        assertLe(g.total, 48_800, "pin: measured 48,522");
+        assertLe(g.total, 48_700, "pin: measured 48,500");
     }
 
     function test_gas_finalize_payers_first_tokens() public {
         TxGas memory g = _measure(fresh, address(settlement), _finalizeData(firstC), _cold());
         _log("finalizeClose, nothing held, payer's first tokens", g);
         assertEq(token.balanceOf(fresh), DEPOSIT, "the measured call paid");
-        assertLe(g.total, 65_900, "pin: measured 65,610");
+        assertLe(g.total, 65_800, "pin: measured 65,588");
     }
 }
 
@@ -145,14 +145,14 @@ contract ChannelGasFinalizeHoldTest is ChannelCloseGasBase {
         TxGas memory g = _measure(payers[0], address(settlement), _finalizeData(steadyC), _cold());
         _log("finalizeClose, with a hold, steady", g);
         assertEq(token.balanceOf(payers[0]), before + DEPOSIT - 3 * AMOUNT, "the measured call paid");
-        assertLe(g.total, 48_900, "pin: measured 48,685");
+        assertLe(g.total, 48_900, "pin: measured 48,663");
     }
 
     function test_gas_finalize_with_a_hold_payers_first_tokens() public {
         TxGas memory g = _measure(fresh, address(settlement), _finalizeData(firstC), _cold());
         _log("finalizeClose, with a hold, payer's first tokens", g);
         assertEq(token.balanceOf(fresh), DEPOSIT - 3 * AMOUNT, "the measured call paid");
-        assertLe(g.total, 66_000, "pin: measured 65,773");
+        assertLe(g.total, 66_000, "pin: measured 65,751");
     }
 }
 
@@ -172,7 +172,7 @@ contract ChannelGasSweepTest is ChannelCloseGasBase {
         TxGas memory g = _measure(payers[0], address(settlement), data, _cold());
         _log("sweepExpiredHold, steady", g);
         assertEq(token.balanceOf(payers[0]), before + DEPOSIT, "the measured call paid");
-        assertLe(g.total, 48_300, "pin: measured 48,090");
+        assertLe(g.total, 48_300, "pin: measured 48,068");
     }
 
     function test_gas_sweep_payers_first_tokens() public {
@@ -180,7 +180,7 @@ contract ChannelGasSweepTest is ChannelCloseGasBase {
         TxGas memory g = _measure(fresh, address(settlement), data, _cold());
         _log("sweepExpiredHold, payer's first tokens", g);
         assertEq(token.balanceOf(fresh), DEPOSIT, "the measured call paid");
-        assertLe(g.total, 65_400, "pin: measured 65,178");
+        assertLe(g.total, 65_400, "pin: measured 65,156");
     }
 }
 
@@ -230,6 +230,6 @@ contract ChannelGasWaiveHeldTest is ChannelCloseGasBase {
         TxGas memory g = _measure(provider, address(settlement), firstData, _cold());
         _log("waive, held channel, payer's first tokens", g);
         assertEq(token.balanceOf(fresh), AMOUNT, "the measured call returned the unit");
-        assertLe(g.total, 74_400, "pin: measured 74,183");
+        assertLe(g.total, 74_400, "pin: measured 74,195");
     }
 }

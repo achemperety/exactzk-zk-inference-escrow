@@ -121,15 +121,51 @@ contract ProofValidator8004Test is StandardsBase {
             bytes memory bad = bytes.concat(proof);
             bad[100] = bytes1(uint8(bad[100]) ^ 0x01);
             vm.expectRevert(ProofValidator8004.ProofInvalid.selector);
-            validator.respond(agentId, soloId, commitment, claims[i], salt, soloEntry, output, bad);
+            validator.respond(
+                agentId,
+                soloId,
+                commitment,
+                claims[i],
+                salt,
+                soloEntry,
+                address(adapterV4),
+                SOLO,
+                SOLO_VERIFY_GAS_V2,
+                output,
+                bad
+            );
 
             bytes memory other = bytes.concat(output);
             _setWord(other, 0, _word(other, 0) + 1);
             vm.expectRevert(ProofValidator8004.ProofInvalid.selector);
-            validator.respond(agentId, soloId, commitment, claims[i], salt, soloEntry, other, proof);
+            validator.respond(
+                agentId,
+                soloId,
+                commitment,
+                claims[i],
+                salt,
+                soloEntry,
+                address(adapterV4),
+                SOLO,
+                SOLO_VERIFY_GAS_V2,
+                other,
+                proof
+            );
 
             vm.expectRevert(ProofValidator8004.ProofInvalid.selector);
-            validator.respond(agentId, soloId, commitment, claims[i], salt, soloEntry, output, "");
+            validator.respond(
+                agentId,
+                soloId,
+                commitment,
+                claims[i],
+                salt,
+                soloEntry,
+                address(adapterV4),
+                SOLO,
+                SOLO_VERIFY_GAS_V2,
+                output,
+                ""
+            );
 
             _assertUnanswered(h);
         }
@@ -145,15 +181,39 @@ contract ProofValidator8004Test is StandardsBase {
         vm.prank(agentOwner);
         validation.validationRequest(address(validator), agentId, "ipfs://request", hUnknown);
         vm.expectRevert(abi.encodeWithSelector(ProofValidator8004.VerifierUnavailable.selector, unknown));
-        validator.respond(agentId, unknown, commitment, outputHash, "u", soloEntry, output, proof);
+        validator.respond(
+            agentId,
+            unknown,
+            commitment,
+            outputHash,
+            "u",
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
         _assertUnanswered(hUnknown);
 
         // A known verifier with an entry that is not its registered entry.
         bytes32 h = _openAt(outputHash, "c");
         VerifierEntry memory e = soloEntry;
-        e.verifyGas += 1;
+        e.minVerifyGas += 1;
         vm.expectRevert(abi.encodeWithSelector(ProofValidator8004.VerifierUnavailable.selector, soloId));
-        validator.respond(agentId, soloId, commitment, outputHash, "c", e, output, proof);
+        validator.respond(
+            agentId,
+            soloId,
+            commitment,
+            outputHash,
+            "c",
+            e,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2 + 1,
+            output,
+            proof
+        );
 
         // A known verifier whose code changed.
         vm.etch(SOLO, FixturesK8.verifierBytecode());
@@ -244,15 +304,75 @@ contract ProofValidator8004Test is StandardsBase {
         bytes32 h = _openAt(outputHash, "i");
         // Each call changes one argument; the recomputed hash names no open request.
         vm.expectRevert(bytes("unknown"));
-        validator.respond(agentId, soloId, commitment, outputHash, "j", soloEntry, output, proof);
+        validator.respond(
+            agentId,
+            soloId,
+            commitment,
+            outputHash,
+            "j",
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
         vm.expectRevert(bytes("unknown"));
-        validator.respond(otherAgent, soloId, commitment, outputHash, "i", soloEntry, output, proof);
+        validator.respond(
+            otherAgent,
+            soloId,
+            commitment,
+            outputHash,
+            "i",
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
         vm.expectRevert(bytes("unknown"));
-        validator.respond(agentId, k8Id, commitment, outputHash, "i", soloEntry, output, proof);
+        validator.respond(
+            agentId,
+            k8Id,
+            commitment,
+            outputHash,
+            "i",
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
         vm.expectRevert(bytes("unknown"));
-        validator.respond(agentId, soloId, bytes32(uint256(commitment) ^ 1), outputHash, "i", soloEntry, output, proof);
+        validator.respond(
+            agentId,
+            soloId,
+            bytes32(uint256(commitment) ^ 1),
+            outputHash,
+            "i",
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
         vm.expectRevert(bytes("unknown"));
-        validator.respond(agentId, soloId, commitment, wrongHash, "i", soloEntry, output, proof);
+        validator.respond(
+            agentId,
+            soloId,
+            commitment,
+            wrongHash,
+            "i",
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
         _assertUnanswered(h);
 
         _respond(agentId, outputHash, "i");
@@ -290,14 +410,38 @@ contract ProofValidator8004Test is StandardsBase {
         // Could not check (the entry given is not the registered one): reverts, nothing is written.
         _openAt(outputHash, "could not check");
         VerifierEntry memory e = soloEntry;
-        e.verifyGas += 1;
+        e.minVerifyGas += 1;
         vm.expectRevert(abi.encodeWithSelector(ProofValidator8004.VerifierUnavailable.selector, soloId));
-        validator.respond(agentId, soloId, commitment, outputHash, "could not check", e, output, proof);
+        validator.respond(
+            agentId,
+            soloId,
+            commitment,
+            outputHash,
+            "could not check",
+            e,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2 + 1,
+            output,
+            proof
+        );
 
         // An invalid proof against a false claim: still nothing.
         _openAt(wrongHash, "invalid");
         vm.expectRevert(ProofValidator8004.ProofInvalid.selector);
-        validator.respond(agentId, soloId, commitment, wrongHash, "invalid", soloEntry, output, new bytes(proof.length));
+        validator.respond(
+            agentId,
+            soloId,
+            commitment,
+            wrongHash,
+            "invalid",
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            new bytes(proof.length)
+        );
 
         // No answer: nobody ever responds.
         _openAt(outputHash, "no answer");
@@ -366,7 +510,7 @@ contract ProofValidator8004Test is StandardsBase {
         bytes32 digest = _digest(soloId, commitment, output);
         vm.expectEmit(address(acp));
         emit AgenticCommerce.JobCompleted(jobId, address(evaluator), digest);
-        evaluator.evaluate(address(acp), jobId, soloEntry, output, proof);
+        evaluator.evaluate(address(acp), jobId, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof);
 
         bytes32 h = _openAt(outputHash, "m");
         _respond(agentId, outputHash, "m");

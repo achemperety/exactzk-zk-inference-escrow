@@ -16,10 +16,12 @@ LOGS="x402/.state/logs"
 mkdir -p "$LOGS"
 FORGE="${FORGE:-$(command -v forge || echo ~/.foundry/bin/forge)}"
 ANVIL="${ANVIL:-$(command -v anvil || echo ~/.foundry/bin/anvil)}"
+CAST="${CAST:-$(command -v cast || echo ~/.foundry/bin/cast)}"
+source x402/fresh_accounts.sh
 PYTHON="${PYTHON:-x402/server/.venv/bin/python}"
 
 "$FORGE" script script/X402LocalChain.s.sol > "$LOGS/clients-script.log"
-/usr/bin/time -l "$ANVIL" --chain-id 84532 --port 8545 --hardfork osaka --silent 2> "$LOGS/clients-anvil.time" &
+/usr/bin/time -l "$ANVIL" --chain-id 84532 --port 8545 --hardfork osaka --accounts 0 --silent 2> "$LOGS/clients-anvil.time" &
 ANVIL_TIME=$!
 for _ in $(seq 50); do curl -s -o /dev/null http://127.0.0.1:8545 && break; sleep 0.2; done
 python3 -I x402/server/load_state.py x402/.state

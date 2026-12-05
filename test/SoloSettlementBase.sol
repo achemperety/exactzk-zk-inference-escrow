@@ -43,6 +43,7 @@ abstract contract SoloSettlementBase is ProofCoreBase {
     uint256 internal walletOwnerKey;
 
     VerifierEntry internal trueEntry; // one lane, adapter returns true for anything
+    address internal trueAdapter; // that adapter; the entry has no target
     bytes32 internal trueId;
 
     bytes32 internal commitment; // the solo proof's input commitment
@@ -65,9 +66,8 @@ abstract contract SoloSettlementBase is ProofCoreBase {
         wallet = new MockSmartWallet(walletOwner);
         token.mint(address(wallet), 10 * AMOUNT);
 
-        AlwaysTrueAdapter yes = new AlwaysTrueAdapter();
-        trueEntry = _entry(address(yes), address(0), 1, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
-        trueId = registry.register(trueEntry);
+        trueAdapter = address(new AlwaysTrueAdapter());
+        (trueEntry, trueId) = _register(trueAdapter, address(0), 1, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
 
         bytes32[] memory c;
         (c, output, proof) = _solo();
@@ -134,7 +134,7 @@ abstract contract SoloSettlementBase is ProofCoreBase {
     // ── Calls ───────────────────────────────────────────────────────────────────────────────────
 
     function _settle(Terms memory t, bytes memory sig) internal {
-        settlement.settle(t, soloEntry, VALID_BEFORE, sig, output, proof);
+        settlement.settle(t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, VALID_BEFORE, sig, output, proof);
     }
 
     function _open(Terms memory t) internal returns (bytes32) {
@@ -144,7 +144,7 @@ abstract contract SoloSettlementBase is ProofCoreBase {
     }
 
     function _release(Terms memory t) internal {
-        settlement.release(t, soloEntry, output, proof);
+        settlement.release(t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof);
     }
 
     function _state(bytes32 id) internal view returns (SoloSettlement.EscrowState) {

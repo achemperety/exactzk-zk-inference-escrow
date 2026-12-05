@@ -1,5 +1,5 @@
 /**
- * The deployment on Base Sepolia (deployments/base-sepolia-v3.1.json; v3.0 in base-sepolia.json), the
+ * The deployment on Base Sepolia (deployments/base-sepolia-v3.2.json; v3.1 and v3.0 in base-sepolia-v3.1.json and base-sepolia.json), the
  * parts of its ABIs the client uses, and how a contract error becomes an x402 `errorReason` (docs/spec-notes.md, rule 2).
  */
 import { readFileSync } from "node:fs";
@@ -33,21 +33,30 @@ export type Deployment = {
       "AuthCaptureProofOperator",
     Address
   > &
-    // v3.0 has Halo2EzklAdapter; v3.1 has Halo2EzklAdapterV2. Both have a ProofValidator8004.
+    // v3.2 has Halo2EzklAdapterV4, the copy of the entries' adapter this client presents. v3.0 and v3.1 (Halo2EzklAdapter,
+    // Halo2EzklAdapterV2) registered entries of another shape, which this client no longer reads.
     // The auth-capture policy route (ProofCapturePolicy, PolicyCaptureOperator) is not deployed on Base Sepolia;
     // a record that has it names both (src/policy.ts).
     Partial<
-      Record<"Halo2EzklAdapter" | "Halo2EzklAdapterV2" | "ProofValidator8004" | "ProofCapturePolicy" | "PolicyCaptureOperator", Address>
+      Record<"Halo2EzklAdapterV4" | "ProofValidator8004" | "ProofCapturePolicy" | "PolicyCaptureOperator", Address>
     >;
   verifierIds: { solo: Hex; k8: Hex };
 };
 
-/** `deployments/<name>.json` of this repository; by default the current one, v3.1 (`base-sepolia.json` is v3.0). */
-export function loadDeployment(repoRoot: string, name = "base-sepolia-v3.1"): Deployment {
+/** `deployments/<name>.json` of this repository; by default the current one, v3.2. The v3.1 and v3.0 records
+ * (`base-sepolia-v3.1.json`, `base-sepolia.json`) hold entries of another shape. */
+export function loadDeployment(repoRoot: string, name = "base-sepolia-v3.2"): Deployment {
   return JSON.parse(readFileSync(join(repoRoot, "deployments", `${name}.json`), "utf8"));
 }
 
-const ENTRY = "(address adapter, uint32 lanes, uint32 outputSize, uint32 verifyGas, address target, bytes32 adapterCodeHash, bytes32 targetCodeHash, bytes32 vkHash, bytes32 emptyLane)";
+/** ERC-8535's `VerifierEntry`: code hashes only. The presenter names live copies of the code and the gas, at least
+ * `minVerifyGas`, beside it. */
+export const ENTRY =
+  "(uint32 lanes, uint32 outputSize, uint32 minVerifyGas, bytes32 adapterCodeHash, bytes32 targetCodeHash, bytes32 vkHash, bytes32 emptyLane)";
+const GAS_ERRORS = [
+  "error GasBelowMinimum(uint256 minVerifyGas, uint256 verifyGas)",
+  "error InsufficientGasForVerifier(uint256 verifyGas, uint256 available)",
+] as const;
 const PAYMENT_INFO =
   "struct PaymentInfo { address operator; address payer; address receiver; address token; uint120 maxAmount; uint48 preApprovalExpiry; uint48 authorizationExpiry; uint48 refundExpiry; uint16 minFeeBps; uint16 maxFeeBps; address feeReceiver; uint256 salt; }";
 const ESCROW_ERRORS = [
@@ -64,11 +73,15 @@ const ESCROW_ERRORS = [
 const TERMS = "(address payer, address payTo, address asset, uint256 amount, bytes32 verifierId, bytes32 inputCommitment, uint64 proveBy, bytes32 salt)";
 
 export const ABI = {
-  registry: parseAbi([`function entry(bytes32 verifierId) view returns (${ENTRY})`]),
+  registry: parseAbi([
+    `function entry(bytes32 verifierId) view returns (${ENTRY})`,
+    "function exists(bytes32 verifierId) view returns (bool)",
+    "function entryHash(bytes32 verifierId) view returns (bytes32)",
+  ]),
   settlement: parseAbi([
-    `function settle(${TERMS} t, ${ENTRY} e, uint256 validBefore, bytes paymentSig, bytes output, bytes proof)`,
+    `function settle(${TERMS} t, ${ENTRY} e, address adapter, address target, uint256 verifyGas, uint256 validBefore, bytes paymentSig, bytes output, bytes proof)`,
     `function open(${TERMS} t, uint256 validBefore, bytes paymentSig) returns (bytes32)`,
-    `function release(${TERMS} t, ${ENTRY} e, bytes output, bytes proof)`,
+    `function release(${TERMS} t, ${ENTRY} e, address adapter, address target, uint256 verifyGas, bytes output, bytes proof)`,
     `function paymentRequestId(${TERMS} t) view returns (bytes32)`,
     "event Settled(bytes32 indexed requestId, bytes32 indexed verifierId, address indexed payTo, bytes output)",
     "error ProofInvalid()",
@@ -79,7 +92,7 @@ export const ABI = {
     "error NotOpen(bytes32 requestId)",
     "error TransferFailed()",
     "error TermsMismatch()",
-    "error InsufficientGasForVerifier(uint256 provided, uint256 required)",
+    ...GAS_ERRORS,
   ]),
   token: parseAbi([
     "function name() view returns (string)",
@@ -107,7 +120,7 @@ export const ABI = {
     "error NotReceiver()",
     "error PartialAuthorization(uint256 amount, uint256 maxAmount)",
     "error PolicyRequired()",
-    "error InsufficientGasForVerifier(uint256 required, uint256 available)",
+    ...GAS_ERRORS,
     ...ESCROW_ERRORS,
   ]),
   /** `ProofCapturePolicy`: the read-only proof policy. */

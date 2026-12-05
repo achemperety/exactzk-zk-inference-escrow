@@ -15,7 +15,7 @@ contract ProofEvaluator8183Test is StandardsBase {
     uint256 internal constant FEE = BUDGET * EVALUATOR_FEE_BP / 10_000;
 
     function _evaluate(uint256 jobId, bytes memory out, bytes memory prf) internal {
-        evaluator.evaluate(address(acp), jobId, soloEntry, out, prf);
+        evaluator.evaluate(address(acp), jobId, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, out, prf);
     }
 
     function _flipByte(bytes memory data, uint256 index) internal pure returns (bytes memory copy) {
@@ -149,7 +149,7 @@ contract ProofEvaluator8183Test is StandardsBase {
         acp.submit(jobId, keccak256(output), "");
 
         vm.expectRevert(ProofEvaluator8183.ProofInvalid.selector);
-        evaluator.evaluate(address(acp), jobId, k8Entry, output, proof);
+        evaluator.evaluate(address(acp), jobId, k8Entry, address(adapterV4), K8, K8_VERIFY_GAS_V2, output, proof);
         _assertJob(jobId, AgenticCommerce.JobStatus.Submitted);
     }
 
@@ -175,9 +175,9 @@ contract ProofEvaluator8183Test is StandardsBase {
     function test_an_entry_that_is_not_the_registered_one_reverts_unavailable() public {
         uint256 jobId = _submittedJob();
         VerifierEntry memory e = soloEntry;
-        e.verifyGas += 1;
+        e.minVerifyGas += 1;
         vm.expectRevert(abi.encodeWithSelector(ProofEvaluator8183.VerifierUnavailable.selector, soloId));
-        evaluator.evaluate(address(acp), jobId, e, output, proof);
+        evaluator.evaluate(address(acp), jobId, e, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2 + 1, output, proof);
         _assertUnchanged(jobId);
     }
 
@@ -402,7 +402,9 @@ contract ProofEvaluator8183Test is StandardsBase {
         acp2.submit(jobId2, keccak256(output), "");
 
         vm.expectRevert(abi.encodeWithSelector(ProofEvaluator8183.NoTerms.selector, address(acp2), jobId2));
-        evaluator.evaluate(address(acp2), jobId2, soloEntry, output, proof);
+        evaluator.evaluate(
+            address(acp2), jobId2, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof
+        );
         _evaluate(jobId, output, proof);
     }
 

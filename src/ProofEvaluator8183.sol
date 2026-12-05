@@ -28,6 +28,9 @@ import {ProofCheck, ProofStatus} from "./ProofCheck.sol";
 ///   receives during `complete` goes to the job's provider in the same call: the contract keeps no
 ///   job's funds, has no owner and charges nothing.
 /// - Terms are kept per job contract and job id. A provider should read `terms` before working.
+/// - The client names `(verifierId, inputCommitment)` and nothing else: whoever presents the proof
+///   names the copies of the entry's code to run and the gas, so a destroyed copy or a gas
+///   repricing cannot strand a job whose terms are set.
 contract ProofEvaluator8183 {
     using SafeERC20 for IERC20;
 
@@ -51,7 +54,8 @@ contract ProofEvaluator8183 {
     /// @notice The verifier ran and did not accept, or the output does not fit the entry.
     error ProofInvalid();
     /// @notice The terms name an unknown verifier, the supplied entry is not its registered entry,
-    /// or the adapter or verifier no longer has the registered code.
+    /// `adapter` or `target` does not have the registered code, or the check ran without a definite
+    /// answer (for example out of gas).
     error VerifierUnavailable(bytes32 verifierId);
     error EmptyTerms();
     error TermsAlreadySet(address acp, uint256 jobId);
@@ -89,10 +93,22 @@ contract ProofEvaluator8183 {
     /// @notice Complete a submitted job with a valid proof. Anyone may call this.
     /// @param e The registered entry of the terms' verifier, supplied to save reading it from
     /// storage; it is checked against the registry's hash of the entry.
+    /// @param adapter A live copy of the entry's adapter, chosen by the presenter.
+    /// @param target A live copy of the entry's verifier, or `address(0)` if the entry has none.
+    /// @param verifyGas Gas handed to the adapter; at least `e.minVerifyGas`. Reverts with
+    /// `ProofCheck.GasBelowMinimum` below that, and with `ProofCheck.InsufficientGasForVerifier` if
+    /// the transaction cannot spare it.
     /// @param output The circuit's public output, `e.outputSize` bytes.
-    function evaluate(address acp, uint256 jobId, VerifierEntry calldata e, bytes calldata output, bytes calldata proof)
-        external
-    {
+    function evaluate(
+        address acp,
+        uint256 jobId,
+        VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
+        bytes calldata output,
+        bytes calldata proof
+    ) external {
         JobTerms memory t = _terms[acp][jobId];
         if (t.verifierId == bytes32(0)) revert NoTerms(acp, jobId);
 
@@ -100,7 +116,9 @@ contract ProofEvaluator8183 {
         if (job.status != IAgenticCommerce.JobStatus.Submitted) revert JobNotSubmitted(job.status);
         if (block.timestamp >= job.expiredAt) revert JobExpired(job.expiredAt);
 
-        ProofStatus status = ProofCheck.checkOne(registry, t.verifierId, e, t.inputCommitment, output, proof);
+        ProofStatus status = ProofCheck.checkOne(
+            registry, t.verifierId, e, adapter, target, verifyGas, t.inputCommitment, output, proof
+        );
         if (status == ProofStatus.Unverifiable) revert VerifierUnavailable(t.verifierId);
         if (status != ProofStatus.Valid) revert ProofInvalid();
 

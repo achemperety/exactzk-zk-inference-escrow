@@ -98,6 +98,8 @@ contract ProofClaimGate is EIP712 {
 
     /// @notice Claim one unit of a voucher for one more proven request of a signed batch, and pay it to
     /// the payee of that request's signed leaf. Anyone may call this; nothing in the call names a payout.
+    /// `adapter`, `target` and `verifyGas` come from the presenter, beside the proof; the payer's root
+    /// does not cover them.
     function claimWithProof(
         x402BatchSettlement.VoucherClaim calldata vc,
         RootTerms calldata r,
@@ -105,6 +107,9 @@ contract ProofClaimGate is EIP712 {
         Leaf calldata leaf,
         Inclusion calldata inc,
         VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
         bytes calldata output,
         bytes calldata proof
     ) external {
@@ -119,7 +124,9 @@ contract ProofClaimGate is EIP712 {
         if (!includes(r.root, r.count, leaf, inc)) revert InclusionInvalid();
         if (proven[rootDigest][inc.position]) revert AlreadyProven(inc.position);
 
-        ProofStatus s = ProofCheck.checkOne(registry, r.verifierId, e, leaf.inputCommitment, output, proof);
+        ProofStatus s = ProofCheck.checkOne(
+            registry, r.verifierId, e, adapter, target, verifyGas, leaf.inputCommitment, output, proof
+        );
         if (s == ProofStatus.Unverifiable) revert VerifierUnavailable(r.verifierId);
         if (s != ProofStatus.Valid) revert ProofInvalid();
 

@@ -581,6 +581,8 @@ Run on 2026-11-24. The deployment adds 9 tests that run in CI (`test/DeployBaseS
 
 ### `script/DeployBaseSepolia.s.sol` (`--match-path test/DeployBaseSepolia.t.sol`; the script restored byte for byte afterwards)
 
+The script and its tests were removed with v3.2; they are at the tag `v3.0.0-testnet`.
+
 | Id | Deliberate breakage | Tests that failed |
 |---|---|---|
 | DP1 | chain id not checked | 1: `test_refuses_another_chain` (did not revert) |
@@ -955,6 +957,8 @@ Run on 2026-11-27. 9 mutations, each run with the full suite (`forge test`) and 
 
 ### The v3.1 deployment script (`script/DeployV31BaseSepolia.s.sol`, `--match-path test/DeployV31BaseSepolia.t.sol`)
 
+The script and its tests were removed with v3.2; they are at the tag `v3.1.0-testnet`.
+
 Run on 2026-11-27, restored afterwards; the suite has 9 tests and all pass on the clean tree (DV1–DV5 were run when it had 7, DV6 with 9).
 
 | Id | Deliberate breakage | Tests that failed |
@@ -987,3 +991,36 @@ Run on 2026-12-01, on the local branch `policy-route`. The client gains the poli
 | PR11 | capture: the output taken from a corrupted copy of the caller's data, not from the transaction | none | "the output read from the capture's call data is the proof's" |
 | PR12 | hold: the capture deadline a day later than asked | none | "the capture deadline is an hour from the chain's time, by default", "the capture deadline is the 300 s asked for" (survived before those checks existed) |
 | PR13 | reclaim: the amount not read from the escrow's event | none | "the payer reclaims 1 USDC" |
+
+## v3.2: ERC-8535 at 3400678a, address-free registry (`src/ProofCheck.sol`, `src/VerifierRegistry.sol`, `src/Halo2EzklAdapterV4.sol`)
+
+Run on 2026-12-05, on the branch `v3.2-address-free`, with the five files byte-identical to the ERC's assets at `3400678a` (compared again after the run). Each mutation was run with the full suite (`forge test`), and each file was restored byte for byte afterwards. All 10 were caught. The 12 gas sweeps of `test/ChannelSettlementGas.t.sol` fail under every mutation that changes the check's or the adapter's gas; they are counted, not named.
+
+| Id | Deliberate breakage | Tests that failed |
+|---|---|---|
+| A1 | the adapter's code hash not compared with the entry | 21: 5 named (`test_adapter_whose_code_changed_is_unverifiable`, `test_addresses_without_the_registered_code_are_unverifiable`, `test_changed_code_is_refused_with_verifier_unavailable_never_proof_invalid`, `test_copies_without_the_registered_code_are_unavailable`, `test_the_choice_of_copies_and_gas_cannot_spoil_a_record`), the 12 sweeps, and their repeats in other suites |
+| A2 | the target's code hash not compared with the entry | 30: 17 named, among them `test_it1_re_pointing_a_verifier_is_impossible`, `test_target_whose_code_was_removed_is_unverifiable_and_another_copy_serves`, `test_the_destroyed_copy_is_unverifiable` and the auth-capture refusals, and the 12 sweeps |
+| A3 | an entry without a target accepts any target | 1: `test_an_entry_without_a_target_takes_address_zero_only` |
+| A4 | the floor not enforced | 20: `test_gas_below_the_floor_reverts`, `test_the_choice_of_copies_and_gas_cannot_spoil_a_record`, the 12 sweeps |
+| A5 | the supplied gas replaced by the floor | 15: `test_a_rejection_must_leave_a_sixteenth_of_the_supplied_gas`, `test_gas_that_cannot_be_forwarded_reverts_up_to_the_largest_value`, `test_no_supplied_amount_and_gas_limit_turn_a_valid_proof_invalid`, the 12 sweeps |
+| A6 | the 1/16 rule taken on the floor, not on the supplied gas | 13: `test_a_rejection_must_leave_a_sixteenth_of_the_supplied_gas`, the 12 sweeps |
+| A7 | a delegated (EIP-7702) account accepted at registration | 1: `test_delegated_account_reverts` |
+| A8 | adapter V4: the precompile probe not called | 20: `test_an_absent_precompile_makes_the_check_unverifiable`, `test_the_reference_entries_have_the_ercs_ids`, the deployment script's tests, a `setUp`, the 12 sweeps |
+| A8b | adapter V4: the probe of 0x03 removed | the same 20 |
+| A8c | adapter V4: a missing precompile reported only for address zero | the same 20 |
+
+An earlier run of A1–A8 against adapter V3 (ERC commit `6dff214e`) caught the same mutations, except that A8 was caught only by a failing `setUp`, not by a test of the probe. Against V4, `test_an_absent_precompile_makes_the_check_unverifiable` catches it on its own.
+
+### The v3.2 deployment script (`script/DeployV32BaseSepolia.s.sol`, `--match-path test/DeployV32BaseSepolia.t.sol`)
+
+Run on 2026-12-05; the suite has 7 tests and all pass on the clean tree. The script was restored byte for byte after each run (SHA-256 compared). All 7 were caught. DS4 wrote `deployments/base-sepolia-v3.2.json` from the local test, as the mutation intends. The file was deleted after the run; it did not exist before.
+
+| Id | Deliberate breakage | Tests that failed |
+|---|---|---|
+| DS1 | chain id not checked | 1: `test_refuses_another_chain` (did not revert) |
+| DS2 | the escrow's code hash not checked | 1: `test_refuses_a_chain_whose_escrow_code_differs` (did not revert) |
+| DS3 | the deployer's USDC not checked before deploying | 1: `test_refuses_without_usdc_for_the_seeds` (the token's revert instead of the preflight message) |
+| DS4 | the record written on every run, not only when broadcasting | 1: `test_a_dry_run_leaves_the_record_alone` |
+| DS5 | the K=8 entry built with the solo floor | 4: every test that runs the script (`check: K=8 id is the ERC's reference id`) |
+| DS6 | the deployer's address written into the record | 1: `test_the_record_holds_the_addresses_ids_and_entries` |
+| DS7 | the entries' `vkHash` left out of the record | 1: `test_the_record_holds_the_addresses_ids_and_entries` |

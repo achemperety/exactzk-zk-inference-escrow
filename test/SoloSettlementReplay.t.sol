@@ -146,7 +146,7 @@ contract SoloSettlementReplayTest is SoloSettlementBase {
         paySig = _signPayment(t);
         escrowSig = _signEscrow(t);
         vm.expectRevert(bytes("invalid signature"));
-        other.settle(t, soloEntry, VALID_BEFORE, paySig, output, proof);
+        other.settle(t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, VALID_BEFORE, paySig, output, proof);
         vm.expectRevert(bytes("invalid signature"));
         other.open(t, VALID_BEFORE, escrowSig);
     }
@@ -160,12 +160,12 @@ contract SoloSettlementReplayTest is SoloSettlementBase {
         bytes memory sig = _signPayment(t);
         bytes memory forged = _changedOutput(0);
         vm.expectRevert(abi.encodeWithSelector(SoloSettlement.VerifierUnavailable.selector, soloId));
-        settlement.settle(t, trueEntry, VALID_BEFORE, sig, forged, proof);
+        settlement.settle(t, trueEntry, trueAdapter, address(0), SOLO_VERIFY_GAS, VALID_BEFORE, sig, forged, proof);
 
         Terms memory e = _terms("r4-escrow");
         _open(e);
         vm.expectRevert(abi.encodeWithSelector(SoloSettlement.VerifierUnavailable.selector, soloId));
-        settlement.release(e, trueEntry, forged, proof);
+        settlement.release(e, trueEntry, trueAdapter, address(0), SOLO_VERIFY_GAS, forged, proof);
     }
 
     /// The terms name the always-true entry; the submitter supplies the solo entry and a real proof.
@@ -189,17 +189,17 @@ contract SoloSettlementReplayTest is SoloSettlementBase {
         t.verifierId = k8Id;
         bytes memory sig = _signPayment(t);
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.settle(t, k8Entry, VALID_BEFORE, sig, output, proof);
+        settlement.settle(t, k8Entry, address(adapterV4), K8, K8_VERIFY_GAS_V2, VALID_BEFORE, sig, output, proof);
         vm.expectRevert(abi.encodeWithSelector(SoloSettlement.VerifierUnavailable.selector, k8Id));
-        settlement.settle(t, soloEntry, VALID_BEFORE, sig, output, proof);
+        settlement.settle(t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, VALID_BEFORE, sig, output, proof);
 
         Terms memory e = _terms("r4-escrow");
         e.verifierId = k8Id;
         _open(e);
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.release(e, k8Entry, output, proof);
+        settlement.release(e, k8Entry, address(adapterV4), K8, K8_VERIFY_GAS_V2, output, proof);
         vm.expectRevert(abi.encodeWithSelector(SoloSettlement.VerifierUnavailable.selector, k8Id));
-        settlement.release(e, soloEntry, output, proof);
+        settlement.release(e, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof);
     }
 
     // ── Row 5: release after refund, refund after release ───────────────────────────────────────

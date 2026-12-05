@@ -10,9 +10,13 @@ import {ProofEvaluator8183} from "../src/ProofEvaluator8183.sol";
 import {IVerifierRegistry, VerifierEntry} from "../src/IVerifierRegistry.sol";
 
 /// One ERC-8183 job on Base Sepolia that ends Expired after a delivery that got no verdict: the
-/// client names the terms on `ProofEvaluator8183` v3.1 (the v3.1 solo entry and the stored solo
-/// proof's input commitment) and funds the job, the provider submits, nobody presents a proof, and
-/// after `expiredAt` the client takes the budget back with `claimRefund`.
+/// client names the terms on `ProofEvaluator8183` (the solo entry and the stored solo proof's input
+/// commitment) and funds the job, the provider submits, nobody presents a proof, and after
+/// `expiredAt` the client takes the budget back with `claimRefund`.
+///
+/// The published vector (docs/test-vectors/) was made with this script as it was at 9fcea0c, against
+/// v3.1. This version calls the v3.2 evaluator, whose `evaluate` also takes the copies of the entry's
+/// code and the gas, and reads deployments/base-sepolia-v3.2.json.
 ///
 ///     forge script script/Vector8183Expired.s.sol --sig "fundRoles()" --rpc-url <rpc> --broadcast --slow
 ///     forge script script/Vector8183Expired.s.sol --sig "deployJobContract()" --rpc-url <rpc> --broadcast --slow
@@ -44,6 +48,8 @@ contract Vector8183Expired is Script {
         address usdc;
         ProofEvaluator8183 evaluator;
         bytes32 soloId;
+        address adapter; // a live copy of the solo entry's adapter
+        address soloVerifier; // a live copy of the solo entry's verifier
     }
 
     // ── steps ────────────────────────────────────────────────────────────────────────────────────
@@ -125,7 +131,10 @@ contract Vector8183Expired is Script {
         ProofEvaluator8183.JobTerms memory t = c.evaluator.terms(address(acp), jobId);
         require(t.verifierId == c.soloId && t.inputCommitment == commitment, "preflight: terms");
         VerifierEntry memory e = c.evaluator.registry().entry(c.soloId);
-        try c.evaluator.evaluate(address(acp), jobId, e, output, Fixtures.proofBytes()) {
+        try c.evaluator
+            .evaluate(
+                address(acp), jobId, e, c.adapter, c.soloVerifier, e.minVerifyGas, output, Fixtures.proofBytes()
+            ) {
             revert("check: the evaluator accepted a proof after expiry");
         } catch (bytes memory err) {
             require(
@@ -146,14 +155,17 @@ contract Vector8183Expired is Script {
 
     // ── helpers ──────────────────────────────────────────────────────────────────────────────────
 
-    /// The chain, the v3.1 evaluator and the v3.1 solo id, from deployments/base-sepolia-v3.1.json.
+    /// The chain, the evaluator, the solo id and copies of its code, from
+    /// deployments/base-sepolia-v3.2.json.
     function _chain() internal view virtual returns (Target memory) {
-        string memory j = vm.readFile("deployments/base-sepolia-v3.1.json");
+        string memory j = vm.readFile("deployments/base-sepolia-v3.2.json");
         return Target({
             chainId: 84532,
             usdc: 0x036CbD53842c5426634e7929541eC2318f3dCF7e,
             evaluator: ProofEvaluator8183(vm.parseJsonAddress(j, ".contracts.ProofEvaluator8183")),
-            soloId: vm.parseJsonBytes32(j, ".verifierIds.solo")
+            soloId: vm.parseJsonBytes32(j, ".verifierIds.solo"),
+            adapter: vm.parseJsonAddress(j, ".contracts.Halo2EzklAdapterV4"),
+            soloVerifier: vm.parseJsonAddress(j, ".contracts.soloVerifier")
         });
     }
 

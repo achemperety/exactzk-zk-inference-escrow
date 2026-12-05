@@ -6,7 +6,7 @@ Python 3.10 or later, `web3` 7.14 (`requirements.txt`). The package is `exactzk_
 from web3 import Web3
 from exactzk_x402 import ProofGatedMiddleware, serve
 
-d = json.load(open("deployments/base-sepolia-v3.1.json"))  # v3.1; base-sepolia.json is v3.0
+d = json.load(open("deployments/base-sepolia-v3.2.json"))  # v3.2; earlier records hold entries of another shape
 w3 = Web3(Web3.HTTPProvider("https://sepolia.base.org"))
 mw = ProofGatedMiddleware(
     w3=w3,
@@ -19,6 +19,8 @@ mw = ProofGatedMiddleware(
 )
 serve(mw, port=8402)                       # POST /infer on 127.0.0.1; or wsgi_app(mw) for any WSGI server
 ```
+
+The entry holds code hashes only (ERC-8535). With each proof the middleware presents it together with live copies of its code, the record's `Halo2EzklAdapterV4` and whichever of its verifiers has the entry's code hash, and the entry's `minVerifyGas` as the gas. Both copies are checked against the entry when the middleware starts.
 
 Published-proof mode, which serves the one stored proof and needs no prover, is `python -m exactzk_x402 --rpc … --deployment … --proof clients/ts/published/solo-proof.json --price … --pay-to … --key-env NAME`.
 

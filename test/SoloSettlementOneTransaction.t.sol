@@ -44,7 +44,7 @@ contract SoloSettlementOneTransactionTest is SoloSettlementBase {
         bytes memory sig = _signPayment(t);
         bytes memory changed = _changedOutput(4);
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.settle(t, soloEntry, VALID_BEFORE, sig, changed, proof);
+        settlement.settle(t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, VALID_BEFORE, sig, changed, proof);
     }
 
     function test_v1_04_changed_proof_is_proof_invalid() public {
@@ -52,7 +52,9 @@ contract SoloSettlementOneTransactionTest is SoloSettlementBase {
         bytes memory sig = _signPayment(t);
         bytes memory changed = _changedProof();
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.settle(t, soloEntry, VALID_BEFORE, sig, output, changed);
+        settlement.settle(
+            t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, VALID_BEFORE, sig, output, changed
+        );
     }
 
     // V1 cases 05, 06 and 10 test the refund of a lock. This flow locks nothing.
@@ -100,9 +102,21 @@ contract SoloSettlementOneTransactionTest is SoloSettlementBase {
         Terms memory t = _terms("v1-12");
         bytes memory sig = _signPayment(t);
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.settle(t, soloEntry, VALID_BEFORE, sig, new bytes(288), proof);
+        settlement.settle(
+            t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, VALID_BEFORE, sig, new bytes(288), proof
+        );
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.settle(t, soloEntry, VALID_BEFORE, sig, bytes.concat(output, bytes32(0)), proof);
+        settlement.settle(
+            t,
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            VALID_BEFORE,
+            sig,
+            bytes.concat(output, bytes32(0)),
+            proof
+        );
     }
 
     function test_v1_13_terms_that_expired_before_submission_revert() public {
@@ -162,9 +176,19 @@ contract SoloSettlementOneTransactionTest is SoloSettlementBase {
             if (i == 6) u.proveBy = PROVE_BY + 1;
             if (i == 7) u.salt = "other";
             vm.expectRevert(bytes("invalid signature"));
-            settlement.settle(u, i == 4 ? soloEntry : trueEntry, VALID_BEFORE, sig, output, proof);
+            settlement.settle(
+                u,
+                i == 4 ? soloEntry : trueEntry,
+                i == 4 ? address(adapterV4) : trueAdapter,
+                i == 4 ? SOLO : address(0),
+                i == 4 ? SOLO_VERIFY_GAS_V2 : SOLO_VERIFY_GAS,
+                VALID_BEFORE,
+                sig,
+                output,
+                proof
+            );
         }
-        settlement.settle(t, trueEntry, VALID_BEFORE, sig, output, proof);
+        settlement.settle(t, trueEntry, trueAdapter, address(0), SOLO_VERIFY_GAS, VALID_BEFORE, sig, output, proof);
         assertEq(token.balanceOf(provider), AMOUNT, "the unchanged terms still settle");
     }
 
@@ -174,9 +198,9 @@ contract SoloSettlementOneTransactionTest is SoloSettlementBase {
         Terms memory t = _terms("entry");
         bytes memory sig = _signPayment(t);
         vm.expectRevert(abi.encodeWithSelector(SoloSettlement.VerifierUnavailable.selector, soloId));
-        settlement.settle(t, trueEntry, VALID_BEFORE, sig, output, proof);
+        settlement.settle(t, trueEntry, trueAdapter, address(0), SOLO_VERIFY_GAS, VALID_BEFORE, sig, output, proof);
         vm.expectRevert(abi.encodeWithSelector(SoloSettlement.VerifierUnavailable.selector, soloId));
-        settlement.settle(t, k8Entry, VALID_BEFORE, sig, output, proof);
+        settlement.settle(t, k8Entry, address(adapterV4), K8, K8_VERIFY_GAS_V2, VALID_BEFORE, sig, output, proof);
     }
 
     /// The shape check belongs to the proof layer, not only to the EZKL adapter: with an adapter
@@ -186,24 +210,35 @@ contract SoloSettlementOneTransactionTest is SoloSettlementBase {
         t.verifierId = trueId;
         bytes memory sig = _signPayment(t);
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.settle(t, trueEntry, VALID_BEFORE, sig, new bytes(288), proof);
-        settlement.settle(t, trueEntry, VALID_BEFORE, sig, output, proof);
+        settlement.settle(
+            t, trueEntry, trueAdapter, address(0), SOLO_VERIFY_GAS, VALID_BEFORE, sig, new bytes(288), proof
+        );
+        settlement.settle(t, trueEntry, trueAdapter, address(0), SOLO_VERIFY_GAS, VALID_BEFORE, sig, output, proof);
         assertEq(token.balanceOf(provider), AMOUNT, "the right size settles");
     }
 
     /// A solo request has one input commitment. An entry for a batch circuit (more than one lane)
     /// cannot settle it, whatever its adapter would say.
     function test_entry_with_more_than_one_lane_cannot_settle_a_solo_request() public {
-        VerifierEntry memory twoLanes =
-            _entry(trueEntry.adapter, address(0), 2, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
-        bytes32 twoLanesId = registry.register(twoLanes);
+        (VerifierEntry memory twoLanes, bytes32 twoLanesId) =
+            _register(trueAdapter, address(0), 2, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
         Terms memory t = _terms("lanes");
         t.verifierId = twoLanesId;
         bytes memory sig = _signPayment(t);
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.settle(t, twoLanes, VALID_BEFORE, sig, output, proof);
+        settlement.settle(t, twoLanes, trueAdapter, address(0), SOLO_VERIFY_GAS, VALID_BEFORE, sig, output, proof);
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.settle(t, twoLanes, VALID_BEFORE, sig, bytes.concat(output, output), proof);
+        settlement.settle(
+            t,
+            twoLanes,
+            trueAdapter,
+            address(0),
+            SOLO_VERIFY_GAS,
+            VALID_BEFORE,
+            sig,
+            bytes.concat(output, output),
+            proof
+        );
     }
 
     function test_unknown_verifier_is_unavailable() public {
@@ -232,7 +267,9 @@ contract SoloSettlementOneTransactionTest is SoloSettlementBase {
         Terms memory t = _terms("gas");
         bytes memory sig = _signPayment(t);
         vm.expectPartialRevert(ProofCheck.InsufficientGasForVerifier.selector);
-        settlement.settle{gas: 600_000}(t, soloEntry, VALID_BEFORE, sig, output, proof);
+        settlement.settle{gas: 600_000}(
+            t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, VALID_BEFORE, sig, output, proof
+        );
         _settle(t, sig);
         assertEq(token.balanceOf(provider), AMOUNT, "the same call with enough gas settles");
     }

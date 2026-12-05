@@ -1,23 +1,29 @@
 #!/usr/bin/env python3
-"""Check a deployment made by script/DeployBaseSepolia.s.sol, read-only, against the chain.
+"""Check a deployment made by script/DeployV32BaseSepolia.s.sol, read-only, against the chain.
 
-    python3 scripts/check_deployment.py <broadcast run json> <rpc-url> [--write deployments/base-sepolia.json]
+    python3 scripts/check_deployment.py <broadcast run json> <rpc-url> [--write deployments/base-sepolia-v3.2.json]
 
 From Forge's broadcast file it takes only the transaction hashes. Everything else is read from the
 chain through the given endpoint: each receipt (status, block, created address), the runtime code of
 every created contract, the verifier entries, the seeds and every link. Our contracts are compared
 with this checkout's build (`forge build` first; compiled without metadata, immutables zeroed on both
 sides); the two EZKL verifiers with the code hashes in circuits/spike-mlp/MANIFEST.md. The ERC-8004
-registries and x402's escrow are the ones script/DeployBaseSepolia.s.sol names. With --write it records
-the addresses of the contracts this deployment created, and nothing else, in the given file.
+registries and x402's escrow are the ones script/DeployV32BaseSepolia.s.sol names. With --write it reads
+the record the script wrote when it broadcast, checks that every address and id in it is what the chain
+shows, and adds the commit, the blocks and the date; it changes nothing else in the file.
+
+The v3.0 and v3.1 deployments were checked by this script's earlier versions (tags v3.0.0-testnet and
+v3.1.0-testnet): their entries held addresses, which v3.2's do not.
 """
 import json, os, re, shutil, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAST = shutil.which("cast") or os.path.expanduser("~/.foundry/bin/cast")
 SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc"
-ENTRY = "entry(bytes32)((address,uint32,uint32,uint32,address,bytes32,bytes32,bytes32,bytes32))"
-OURS = ["VerifierRegistry", "Halo2EzklAdapter", "SoloSettlement", "ChannelSettlement",
+SCRIPT = "script/DeployV32BaseSepolia.s.sol"
+# lanes, outputSize, minVerifyGas, adapterCodeHash, targetCodeHash, vkHash, emptyLane: no addresses.
+ENTRY = "entry(bytes32)((uint32,uint32,uint32,bytes32,bytes32,bytes32,bytes32))"
+OURS = ["VerifierRegistry", "Halo2EzklAdapterV4", "SoloSettlement", "ChannelSettlement",
         "ProofEvaluator8183", "ProofValidator8004", "AuthCaptureProofOperator"]
 failures = []
 
@@ -33,7 +39,7 @@ def check(ok, what):
 
 
 def script_constant(name):
-    text = open(os.path.join(ROOT, "script/DeployBaseSepolia.s.sol")).read()
+    text = open(os.path.join(ROOT, SCRIPT)).read()
     return re.search(name + r"\s*[:=]\s*(0x[0-9a-fA-F]+)", text).group(1)
 
 
@@ -91,8 +97,8 @@ def main():
 
     pins = manifest_hashes()
     ids = {"solo": script_constant("SOLO_ID"), "k8": script_constant("K8_ID")}
-    shape = {"solo": (1, 600000), "k8": (8, 660000)}
-    registry, adapter = created["VerifierRegistry"], created["Halo2EzklAdapter"]
+    shape = {"solo": (1, 645000), "k8": (8, 712000)}
+    registry, adapter = created["VerifierRegistry"], created["Halo2EzklAdapterV4"]
     adapter_hash = cast("keccak", cast("code", adapter, "--rpc-url", rpc, "--block", head))
     for key, addr in (("solo", solo_v), ("k8", k8_v)):
         code_hash, vk_hash = pins[key]
@@ -101,9 +107,9 @@ def main():
         check(cast("call", registry, "exists(bytes32)(bool)", ids[key], "--rpc-url", rpc) == "true", f"{key} id {ids[key]} registered")
         e = [x.strip() for x in cast("call", registry, ENTRY, ids[key], "--rpc-url", rpc).strip("()").split(",")]
         lanes, gas = shape[key]
-        expect = [adapter.lower(), str(lanes), "320", str(gas), addr.lower(), adapter_hash, code_hash, vk_hash, "0x" + "0" * 64]
-        got = [e[0].lower(), e[1], e[2], e[3].split()[0], e[4].lower(), e[5], e[6], e[7], e[8]]
-        check(got == expect, f"{key} entry: adapter, {lanes} lane(s), 320 output bytes, verifyGas {gas}, target, both code hashes, vk hash")
+        expect = [str(lanes), "320", str(gas), adapter_hash, code_hash, vk_hash, "0x" + "0" * 64]
+        got = [e[0], e[1], e[2].split()[0], e[3], e[4], e[5], e[6]]
+        check(got == expect, f"{key} entry: {lanes} lane(s), 320 output bytes, minVerifyGas {gas}, both code hashes, vk hash")
 
     usdc = script_constant("usdc")
     for name in ("SoloSettlement", "ChannelSettlement"):
@@ -128,33 +134,27 @@ def main():
         sys.exit(f"{len(failures)} check(s) failed")
     print("all checks passed")
     if out:
+        # The record the script wrote when it broadcast: every address and id in it must be what the
+        # chain shows. Only the commit, the blocks and the date are added.
+        record = json.load(open(out))
+        mine = {**{n: created[n] for n in OURS}, "soloVerifier": solo_v, "k8Verifier": k8_v}
+        for name, addr in mine.items():
+            check(record["contracts"].get(name, "").lower() == addr.lower(), f"record: {name} is {addr}")
+        for key in ("solo", "k8"):
+            check(record["verifierIds"][key] == ids[key], f"record: {key} id is {ids[key]}")
+        if failures:
+            sys.exit(f"the record disagrees with the chain in {len(failures)} place(s); {out} left as it was")
         commit = subprocess.run(["git", "-C", ROOT, "rev-parse", run["commit"]], capture_output=True, text=True, check=True).stdout.strip()
+        if record.get("commit"):
+            check(record["commit"] == commit, f"record: commit {commit}")
         ts = int(cast("block", str(min(blocks)), "--field", "timestamp", "--rpc-url", rpc))
-        record = {
-            "network": "Base Sepolia",
-            "chainId": 84532,
-            "commit": commit,
-            "blocks": [min(blocks), max(blocks)],
-            "date": subprocess.run(["date", "-u", "-r", str(ts), "+%Y-%m-%d"], capture_output=True, text=True).stdout.strip(),
-            "contracts": {
-                "VerifierRegistry": created["VerifierRegistry"],
-                "Halo2EzklAdapter": created["Halo2EzklAdapter"],
-                "soloVerifier": solo_v,
-                "k8Verifier": k8_v,
-                "SoloSettlement": created["SoloSettlement"],
-                "ChannelSettlement": created["ChannelSettlement"],
-                "ProofEvaluator8183": created["ProofEvaluator8183"],
-                "ProofValidator8004": created["ProofValidator8004"],
-                "AuthCaptureProofOperator": created["AuthCaptureProofOperator"],
-            },
-            "verifierIds": {"solo": ids["solo"], "k8": ids["k8"]},
-        }
-        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+        record["commit"] = commit
+        record["blocks"] = [min(blocks), max(blocks)]
+        record["date"] = subprocess.run(["date", "-u", "-r", str(ts), "+%Y-%m-%d"], capture_output=True, text=True).stdout.strip()
         with open(out, "w") as f:
             json.dump(record, f, indent=2)
             f.write("\n")
-        print("wrote", out)
-
+        print("completed", out)
 
 if __name__ == "__main__":
     main()

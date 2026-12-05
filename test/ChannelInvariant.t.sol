@@ -32,6 +32,9 @@ contract ChannelHandler is CommonBase, StdUtils {
     uint256 internal immutable mock4Index;
     VerifierEntry internal mock1;
     VerifierEntry internal mock4;
+    address internal immutable mockAdapter; // the copies the handler presents, and the gas
+    address internal immutable mockTarget;
+    uint256 internal immutable mockGas;
     bytes32[] internal set;
 
     address[4] internal payers;
@@ -77,8 +80,14 @@ contract ChannelHandler is CommonBase, StdUtils {
         VerifierEntry memory mock4_,
         bytes32[] memory set_,
         uint256 mock1Index_,
-        uint256 mock4Index_
+        uint256 mock4Index_,
+        address mockAdapter_,
+        address mockTarget_,
+        uint256 mockGas_
     ) {
+        mockAdapter = mockAdapter_;
+        mockTarget = mockTarget_;
+        mockGas = mockGas_;
         settlement = settlement_;
         token = token_;
         provider = provider_;
@@ -155,6 +164,9 @@ contract ChannelHandler is CommonBase, StdUtils {
         uint256 accruedBefore = settlement.accrued(provider, address(token));
         settlement.settleBatch(
             n == 1 ? mock1 : mock4,
+            mockAdapter,
+            mockTarget,
+            mockGas,
             set,
             n == 1 ? mock1Index : mock4Index,
             cs,
@@ -458,7 +470,19 @@ contract ChannelInvariantTest is ChannelCloseBase {
 
     function setUp() public override {
         super.setUp();
-        handler = new ChannelHandler(settlement, token, provider, mock1, mock4, set, MOCK1_INDEX, MOCK4_INDEX);
+        handler = new ChannelHandler(
+            settlement,
+            token,
+            provider,
+            mock1,
+            mock4,
+            set,
+            MOCK1_INDEX,
+            MOCK4_INDEX,
+            address(adapterV4),
+            mockTarget,
+            MOCK_VERIFY_GAS
+        );
         targetContract(address(handler));
         bytes4[] memory selectors = new bytes4[](9);
         selectors[0] = ChannelHandler.open.selector;

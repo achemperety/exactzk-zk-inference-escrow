@@ -20,12 +20,26 @@ abstract contract ChannelGasBase is ChannelSettlementBase, GasMeter {
 
     function _coldK8() internal view returns (address[] memory a) {
         a = new address[](5);
-        (a[0], a[1], a[2], a[3], a[4]) = (address(settlement), address(registry), address(adapter), K8, address(token));
+        (a[0], a[1], a[2], a[3], a[4]) =
+        (address(settlement), address(registry), address(adapterV4), K8, address(token));
     }
 
     function _k8Call(ChannelConfig[] memory cs, bytes memory frames) internal view returns (bytes memory) {
         return abi.encodeCall(
-            ChannelSettlement.settleBatch, (k8Entry, set, K8_INDEX, cs, frames, k8Commitments, k8Outputs, k8Proof)
+            ChannelSettlement.settleBatch,
+            (
+                k8Entry,
+                address(adapterV4),
+                K8,
+                K8_VERIFY_GAS_V2,
+                set,
+                K8_INDEX,
+                cs,
+                frames,
+                k8Commitments,
+                k8Outputs,
+                k8Proof
+            )
         );
     }
 }
@@ -46,7 +60,7 @@ contract ChannelGasK8FirstTest is ChannelGasBase {
         TxGas memory g = _measure(address(settlement), data, _coldK8());
         _log("K=8, eight new channels, provider's first accrual", g);
         assertEq(settlement.accrued(provider, address(token)), 8 * AMOUNT, "the measured call settled every lane");
-        assertLe(g.total, 926_600, "pin: measured 926,389");
+        assertLe(g.total, 927_600, "pin: measured 927,302");
     }
 }
 
@@ -61,7 +75,17 @@ contract ChannelGasK8NewChannelsTest is ChannelGasBase {
         bytes32 id = _open(one[0], payerKeys[0], DEPOSIT);
         bytes memory sig = _voucher(payerKeys[0], id, 1, AMOUNT, AMOUNT, soloCommitments[0], PROVE_BY);
         settlement.settleBatch(
-            soloEntry, set, SOLO_INDEX, one, _frame(0, 1, AMOUNT, PROVE_BY, sig), soloCommitments, soloOutput, soloProof
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            set,
+            SOLO_INDEX,
+            one,
+            _frame(0, 1, AMOUNT, PROVE_BY, sig),
+            soloCommitments,
+            soloOutput,
+            soloProof
         );
 
         ChannelConfig[] memory cs = _openEight("gas");
@@ -72,7 +96,7 @@ contract ChannelGasK8NewChannelsTest is ChannelGasBase {
         TxGas memory g = _measure(address(settlement), data, _coldK8());
         _log("K=8, eight new channels, provider paid before", g);
         assertEq(settlement.accrued(provider, address(token)), 9 * AMOUNT, "the measured call settled every lane");
-        assertLe(g.total, 909_500, "pin: measured 909,289");
+        assertLe(g.total, 910_500, "pin: measured 910,202");
     }
 }
 
@@ -97,7 +121,7 @@ contract ChannelGasK8SteadyTest is ChannelGasBase {
         _log("K=8, steady", g);
         assertEq(settlement.accrued(provider, address(token)), 16 * AMOUNT, "the measured call settled every lane");
         assertLe(g.total, K8_STEADY_LIMIT, "limit");
-        assertLe(g.total, 909_500, "pin: measured 909,289");
+        assertLe(g.total, 910_400, "pin: measured 910,190");
 
         // Where the calldata goes. Each part is priced as the bytes of its ABI encoding (array
         // parts include their offset and length words); the entry, the set, the index and the
@@ -135,7 +159,7 @@ contract ChannelGasSingleChannelFirstTest is ChannelGasBase {
         TxGas memory g = _measure(address(settlement), data, _coldK8());
         _log("K=8, one channel, first batch", g);
         assertEq(settlement.accrued(provider, address(token)), 8 * AMOUNT, "the measured call settled every lane");
-        assertLe(g.total, 878_300, "pin: measured 878,033");
+        assertLe(g.total, 879_300, "pin: measured 879,030");
     }
 }
 
@@ -156,7 +180,7 @@ contract ChannelGasSingleChannelSteadyTest is ChannelGasBase {
         TxGas memory g = _measure(address(settlement), data, _coldK8());
         _log("K=8, one channel, steady", g);
         assertEq(settlement.accrued(provider, address(token)), 16 * AMOUNT, "the measured call settled every lane");
-        assertLe(g.total, 861_200, "pin: measured 860,957");
+        assertLe(g.total, 862_200, "pin: measured 861,918");
     }
 }
 
@@ -184,7 +208,7 @@ contract ChannelGasOpenTest is ChannelGasBase {
         TxGas memory g = _measure(address(settlement), data, _cold());
         _log("openChannel, first deposit held by the contract", g);
         assertEq(token.balanceOf(address(settlement)), DEPOSIT, "the measured call opened");
-        assertLe(g.total, 117_000, "pin: measured 116,719");
+        assertLe(g.total, 117_000, "pin: measured 116,709");
     }
 }
 
@@ -207,7 +231,7 @@ contract ChannelGasOpenSteadyTest is ChannelGasBase {
         TxGas memory g = _measure(address(settlement), data, cold);
         _log("openChannel, steady", g);
         assertEq(token.balanceOf(address(settlement)), 2 * DEPOSIT, "the measured call opened");
-        assertLe(g.total, 99_900, "pin: measured 99,619");
+        assertLe(g.total, 99_900, "pin: measured 99,609");
     }
 }
 
@@ -280,10 +304,10 @@ abstract contract ChannelSweepBase is ChannelGasBase {
         sweepSet = new bytes32[](SWEEP_POINTS);
         for (uint256 j = 0; j < SWEEP_POINTS; j++) {
             VerifierEntry memory e = _entry(
-                address(adapter), acceptAll, uint32(_k(j)), OUTPUT_SIZE, SWEEP_VERIFY_GAS, keccak256(abi.encode(j))
+                address(adapterV4), acceptAll, uint32(_k(j)), OUTPUT_SIZE, SWEEP_VERIFY_GAS, keccak256(abi.encode(j))
             );
             sweepEntries[j] = e;
-            sweepSet[j] = registry.register(e);
+            sweepSet[j] = registry.register(e, address(adapterV4), acceptAll);
         }
         bytes32 h = keccak256(abi.encodePacked(sweepSet));
         for (uint256 i = 0; i < 32; i++) {
@@ -313,7 +337,20 @@ abstract contract ChannelSweepBase is ChannelGasBase {
             frames = bytes.concat(frames, _frame(i, seq, AMOUNT, PROVE_BY, sig));
         }
         return abi.encodeCall(
-            ChannelSettlement.settleBatch, (sweepEntries[j], sweepSet, j, cs, frames, commitments, outputs, k8Proof)
+            ChannelSettlement.settleBatch,
+            (
+                sweepEntries[j],
+                address(adapterV4),
+                acceptAll,
+                uint256(SWEEP_VERIFY_GAS),
+                sweepSet,
+                j,
+                cs,
+                frames,
+                commitments,
+                outputs,
+                k8Proof
+            )
         );
     }
 
@@ -326,7 +363,7 @@ abstract contract ChannelSweepBase is ChannelGasBase {
 
     function _coldSweep() internal view returns (address[] memory a) {
         a = new address[](4);
-        (a[0], a[1], a[2], a[3]) = (address(settlement), address(registry), address(adapter), acceptAll);
+        (a[0], a[1], a[2], a[3]) = (address(settlement), address(registry), address(adapterV4), acceptAll);
     }
 
     function _runSweep(uint256 j, uint256 seq, string memory label) internal returns (TxGas memory g) {
@@ -417,19 +454,19 @@ contract ChannelSweepSteadyTest is ChannelSweepBase {
 /// calldata at 4 and 16 gas per byte, for K = 1, 2, 4, 8, 16, 32.
 library ChannelSweepFigures {
     function firstExecution(uint256 j) internal pure returns (uint256) {
-        return [uint256(56_937), 69_779, 95_118, 145_805, 247_576, 451_299][j];
+        return [uint256(57_826), 70_640, 95_922, 146_497, 248_043, 451_316][j];
     }
 
     function steadyExecution(uint256 j) internal pure returns (uint256) {
-        return [uint256(39_837), 52_679, 78_018, 128_705, 230_476, 434_199][j];
+        return [uint256(40_726), 53_540, 78_822, 129_397, 230_943, 434_216][j];
     }
 
     function firstCalldata(uint256 j) internal pure returns (uint256) {
-        return [uint256(75_396), 82_584, 95_808, 125_344, 182_060, 295_540][j];
+        return [uint256(75_560), 82_760, 95_960, 125_520, 182_236, 295_728][j];
     }
 
     function steadyCalldata(uint256 j) internal pure returns (uint256) {
-        return [uint256(75_408), 82_596, 95_820, 125_356, 182_108, 295_588][j];
+        return [uint256(75_560), 82_760, 95_960, 125_532, 182_236, 295_764][j];
     }
 }
 

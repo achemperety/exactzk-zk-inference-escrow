@@ -17,6 +17,8 @@ import {ProofCheck, ProofStatus} from "./ProofCheck.sol";
 /// - a proof that does not verify, or a verifier that cannot be run, reverts and writes nothing.
 /// No answer is ever written for a request nobody proves. The registry averages answers and has no
 /// value for "could not check", so writing one would read as a verdict.
+/// The request hash commits to no address and no gas: whoever presents the proof names the copies of
+/// the entry's code to run and the gas handed to the adapter.
 /// @dev The response hash is the claim's digest (`ClaimDigest`), the same value an ERC-8183 job
 /// completed by `ProofEvaluator8183` records as its reason.
 ///
@@ -45,8 +47,8 @@ contract ProofValidator8004 {
 
     /// @notice The verifier ran and did not accept, or the output does not fit the entry.
     error ProofInvalid();
-    /// @notice Unknown verifier, an entry that is not its registered entry, or code that is not the
-    /// registered code.
+    /// @notice Unknown verifier, an entry that is not its registered entry, copies that do not have
+    /// the registered code, or a check that ran without a definite answer (for example out of gas).
     error VerifierUnavailable(bytes32 verifierId);
     /// @notice The request with this hash was opened for another agent than the one it commits to.
     error AgentMismatch(uint256 committed, uint256 recorded);
@@ -83,6 +85,11 @@ contract ProofValidator8004 {
     /// @notice Answer a request with a proof. Anyone may call this. The request hash is recomputed
     /// from the arguments, so a proof can only answer the request it matches.
     /// @param e The registered entry of `verifierId`, checked against the registry's hash of it.
+    /// @param adapter A live copy of the entry's adapter, chosen by the presenter.
+    /// @param target A live copy of the entry's verifier, or `address(0)` if the entry has none.
+    /// @param verifyGas Gas handed to the adapter; at least `e.minVerifyGas`. Reverts with
+    /// `ProofCheck.GasBelowMinimum` below that, and with `ProofCheck.InsufficientGasForVerifier` if
+    /// the transaction cannot spare it.
     /// @param output The circuit's public output, `e.outputSize` bytes.
     function respond(
         uint256 agentId,
@@ -91,6 +98,9 @@ contract ProofValidator8004 {
         bytes32 claimedOutputHash,
         bytes32 salt,
         VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
         bytes calldata output,
         bytes calldata proof
     ) external {
@@ -102,7 +112,8 @@ contract ProofValidator8004 {
         (, uint256 recordedAgent,,,,) = validationRegistry.getValidationStatus(requestHash);
         if (recordedAgent != agentId) revert AgentMismatch(agentId, recordedAgent);
 
-        ProofStatus status = ProofCheck.checkOne(registry, verifierId, e, inputCommitment, output, proof);
+        ProofStatus status =
+            ProofCheck.checkOne(registry, verifierId, e, adapter, target, verifyGas, inputCommitment, output, proof);
         if (status == ProofStatus.Unverifiable) revert VerifierUnavailable(verifierId);
         if (status != ProofStatus.Valid) revert ProofInvalid();
 

@@ -3,19 +3,23 @@
 # deployer asks for the keystore password at Foundry's prompt; nothing here reads or stores a key.
 #
 #   bash scripts/deploy.sh balances   the deployer's ETH and USDC (reads its address from the keystore)
-#   bash scripts/deploy.sh dry        simulate script/DeployBaseSepolia.s.sol against the chain; sends nothing
+#   bash scripts/deploy.sh dry        simulate script/DeployV32BaseSepolia.s.sol against the chain; sends nothing
 #   bash scripts/deploy.sh send       the same, then broadcast, one transaction at a time
+#   bash scripts/deploy.sh check      check the broadcast against the chain, read-only, and complete the record
 #
 # Environment: RPC (default https://sepolia.base.org), ACCOUNT (default exactzk-v3-deployer).
 # `send` refuses to run with uncommitted changes to the contracts, the script or the fixtures, so that the
-# deployed code is a commit. Forge writes the result to broadcast/DeployBaseSepolia.s.sol/84532/run-latest.json.
+# deployed code is a commit, and if deployments/base-sepolia-v3.2.json exists. The script writes that record
+# when it broadcasts; Forge writes the transactions to broadcast/DeployV32BaseSepolia.s.sol/84532/run-latest.json.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 RPC="${RPC:-https://sepolia.base.org}"
 ACCOUNT="${ACCOUNT:-exactzk-v3-deployer}"
 USDC=0x036CbD53842c5426634e7929541eC2318f3dCF7e
-SCRIPT=script/DeployBaseSepolia.s.sol
+SCRIPT=script/DeployV32BaseSepolia.s.sol
+RECORD=deployments/base-sepolia-v3.2.json
+RUN=broadcast/DeployV32BaseSepolia.s.sol/84532/run-latest.json
 
 [ "$(cast chain-id --rpc-url "$RPC")" = 84532 ] || { echo "RPC is not Base Sepolia" >&2; exit 1; }
 
@@ -35,11 +39,16 @@ case "${1:-}" in
       echo "uncommitted changes under src/, script/, test/fixtures/, lib/ or foundry.toml: commit first" >&2
       exit 1
     fi
+    [ ! -e "$RECORD" ] || { echo "$RECORD exists: v3.2 is already deployed" >&2; exit 1; }
     echo "commit $(git rev-parse HEAD)"
-    forge script "$SCRIPT" --rpc-url "$RPC" --account "$ACCOUNT" --broadcast --slow
+    DEPLOY_COMMIT="$(git rev-parse HEAD)" forge script "$SCRIPT" --rpc-url "$RPC" --account "$ACCOUNT" --broadcast --slow
+    ;;
+  check)
+    forge build >/dev/null
+    python3 scripts/check_deployment.py "$RUN" "$RPC" --write "$RECORD"
     ;;
   *)
-    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

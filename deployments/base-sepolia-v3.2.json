@@ -1,0 +1,139 @@
+{
+  "chainId": 84532,
+  "commit": "169a54cd94e62dd997ea958de82a5a00b83ca95a",
+  "contracts": {
+    "AuthCaptureProofOperator": "0x890B255CFf1bB055C40Ca0e5017105c5E50EcB87",
+    "ChannelSettlement": "0x4374D67e8E224695985eb1d696f8406B735D65BD",
+    "Halo2EzklAdapterV4": "0xa9C6c1B20cdB80c3f1e25f4B9C6bD8a1a4a3Ef7E",
+    "ProofEvaluator8183": "0x846F6B4Ec5f8B0E5EaF4bb3787eB30705fb391A7",
+    "ProofValidator8004": "0xF19d77a14F31396BDda1D7e37D0b36cA87Af60aC",
+    "SoloSettlement": "0xd4B8A4CD6765903B011e5754B5fe2bdDa6f0528e",
+    "VerifierRegistry": "0x12D5776458E3764168aFb9BDf7A7aBBB75C42031",
+    "k8Verifier": "0x30db03c20dcC2470f63Ff2814021266DdAe9ea3A",
+    "soloVerifier": "0x3D3B119859265B494Bcf2E7a3Aa0cE07EBe058cc"
+  },
+  "entries": {
+    "k8": {
+      "adapterCodeHash": "0x913833d154a5fa3268c58c66af8adcbde8ed85cb52892657e848012f0f2796f0",
+      "emptyLane": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "lanes": 8,
+      "minVerifyGas": 712000,
+      "outputSize": 320,
+      "targetCodeHash": "0x471c8109f1a03375b17ae6afd421f5857346edf92bf37fce1c7b90a3e02d7ef1",
+      "vkHash": "0xdd03fb0c69e96cc02cbcc6bed8ef51665f934c01cddaf2a855bd1c7fce94675f"
+    },
+    "solo": {
+      "adapterCodeHash": "0x913833d154a5fa3268c58c66af8adcbde8ed85cb52892657e848012f0f2796f0",
+      "emptyLane": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "lanes": 1,
+      "minVerifyGas": 645000,
+      "outputSize": 320,
+      "targetCodeHash": "0x8cd0b80f6b67e187a9ee98478fdd1278b8e1b666d666d442920aaf911f485f49",
+      "vkHash": "0x13cff0426abe00c941934bdd6bb7757f2e703fb9f6862bf08a783eeca08b4ff2"
+    }
+  },
+  "erc": "ERC-8535, ethereum/ERCs pull request 2297 at 3400678a3a9eb5d0fc5b87acde9345ea761ed323",
+  "external": {
+    "authCaptureEscrow": "0xf96815976523E00e65Be8f34cA5e64b4f41EB19c",
+    "erc3009Collector": "0x8612dfdc421f80336cd14E8EF9cb1E765dB5ab88",
+    "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+    "validationRegistry": "0x8004Cb1BF31DAf7788923b405b754f57acEB4272"
+  },
+  "network": "Base Sepolia",
+  "note": "Written by script/DeployV32BaseSepolia.s.sol from its run before broadcasting; scripts/check_deployment.py checked it against the chain and added `commit`, `blocks` and `date`; `transactions`, `gasUsed`, `costWei` (execution plus L1 data fee) and `l1FeeWei` were read back from the chain's receipts. Entries hold code hashes only: a presenter names live copies of the code (the addresses below are the copies this deployment made) and at least minVerifyGas. Supersedes base-sepolia-v3.1.json; nothing of v3.0 or v3.1 is reused.",
+  "simulatedAtBlock": 67852838,
+  "verifierIds": {
+    "k8": "0xcbd9f7020d1ba5defffb6c80530dd5e7d2e17d72f12c69259ced773d9926683a",
+    "solo": "0x40936d83e9f1a91879f4a738b1c0aceb68560c1a530bb28c2e2e17acedc00384"
+  },
+  "version": "v3.2.0-testnet",
+  "blocks": [
+    67852912,
+    67852972
+  ],
+  "date": "2026-12-05",
+  "supersedes": "base-sepolia-v3.1.json (v3.1.0-testnet)",
+  "transactions": [
+    {
+      "what": "VerifierRegistry",
+      "hash": "0x5e23a95ed9a74cafcc46d405d647425670f7a5cf64cb49d8c791fa558cfca8c5",
+      "block": 67852912,
+      "gasUsed": 525337
+    },
+    {
+      "what": "Halo2EzklAdapterV4",
+      "hash": "0xeb54f6d26ca316f9ccd6f4f59007499aa0c0d5191f86c26811f188b30b93025f",
+      "block": 67852917,
+      "gasUsed": 413065
+    },
+    {
+      "what": "solo verifier (pinned runtime)",
+      "hash": "0x8e4c3b0dc8dc89c7ea0d1d6d16b9196055c06a9f7ab5be25952395409287ac68",
+      "block": 67852923,
+      "gasUsed": 3943464
+    },
+    {
+      "what": "K=8 verifier (pinned runtime)",
+      "hash": "0x3ddd63c4ae24cff68860dc1c7a4e510969b0a92e2d1aed6b14d89bb02803232f",
+      "block": 67852928,
+      "gasUsed": 3943068
+    },
+    {
+      "what": "register solo, minVerifyGas 645,000",
+      "hash": "0x0744fb706b132178aaee3c2ab345641b96713ed8f4fec591f5a02eca28a9ffde",
+      "block": 67852933,
+      "gasUsed": 149090
+    },
+    {
+      "what": "register K=8, minVerifyGas 712,000",
+      "hash": "0xe589c907696f73f4757058951323f94ea266acdd31a63a2c4aed70d59c4204e3",
+      "block": 67852937,
+      "gasUsed": 149102
+    },
+    {
+      "what": "SoloSettlement",
+      "hash": "0x7c2046a8a0d23f39bbad3e0c589cbcab2f953da7a171507b928d4e190bc9e049",
+      "block": 67852941,
+      "gasUsed": 1221037
+    },
+    {
+      "what": "ChannelSettlement",
+      "hash": "0xb9b4de3b63cd2833c87dac9364b72f3877ab5c713c8450bea016d7603bee8731",
+      "block": 67852947,
+      "gasUsed": 2708238
+    },
+    {
+      "what": "seed SoloSettlement, 1 unit of USDC",
+      "hash": "0x46fda689656a9023ae2504c032f444e221410c7b20b9ad833680e2abcdef58f8",
+      "block": 67852952,
+      "gasUsed": 62135
+    },
+    {
+      "what": "seed ChannelSettlement, 1 unit of USDC",
+      "hash": "0xb5af0c9a67c9c37849eb90ccbb77e2db392048b6894af805d303194953413d3b",
+      "block": 67852956,
+      "gasUsed": 62135
+    },
+    {
+      "what": "ProofEvaluator8183",
+      "hash": "0xcfa20c70c1de5c1b899db6dc3066154d9148039e690533bfb41bbfb81f470e74",
+      "block": 67852961,
+      "gasUsed": 1242084
+    },
+    {
+      "what": "ProofValidator8004",
+      "hash": "0xc0e017a544b09a43f17b83dd2101637052a2fc1e1b268ae4060acb5618ea5f02",
+      "block": 67852966,
+      "gasUsed": 939045
+    },
+    {
+      "what": "AuthCaptureProofOperator",
+      "hash": "0x71fbb3d3d20348256ccd0317f02bd9756d2760f1d0aabc243735fa30b2cb6cf5",
+      "block": 67852972,
+      "gasUsed": 1571233
+    }
+  ],
+  "gasUsed": 16929033,
+  "costWei": 101574829031420,
+  "l1FeeWei": 631031420
+}

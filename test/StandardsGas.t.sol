@@ -38,7 +38,7 @@ abstract contract StandardsGasBase is StandardsBase, GasMeter {
             acpImpl,
             address(token),
             address(registry),
-            address(adapter),
+            address(adapterV4),
             SOLO,
             provider,
             client,
@@ -49,11 +49,14 @@ abstract contract StandardsGasBase is StandardsBase, GasMeter {
     function _cold8004() internal view returns (address[] memory a) {
         a = new address[](6);
         (a[0], a[1], a[2], a[3], a[4], a[5]) =
-        (address(validator), address(validation), validationImpl, address(registry), address(adapter), SOLO);
+        (address(validator), address(validation), validationImpl, address(registry), address(adapterV4), SOLO);
     }
 
     function _evaluateTx(uint256 jobId) internal returns (TxGas memory) {
-        bytes memory data = abi.encodeCall(ProofEvaluator8183.evaluate, (address(acp), jobId, soloEntry, output, proof));
+        bytes memory data = abi.encodeCall(
+            ProofEvaluator8183.evaluate,
+            (address(acp), jobId, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof)
+        );
         return _measure(relayer, address(evaluator), data, _cold8183());
     }
 }
@@ -77,14 +80,14 @@ contract EvaluatorGasSteadyTest is StandardsGasBase {
         TxGas memory g = _measure(client, address(evaluator), data, _cold8183());
         _log("setTerms", g);
         assertEq(evaluator.terms(address(acp), openJob).verifierId, soloId, "the measured call set the terms");
-        assertLe(g.total, 97_600, "pin: measured 97,317");
+        assertLe(g.total, 97_500, "pin: measured 97,273");
     }
 
     function test_gas_evaluate_completes_with_the_evaluator_fee_steady() public {
         TxGas memory g = _evaluateTx(submittedJob);
         _log("evaluate, evaluator fee forwarded, steady", g);
         assertEq(token.balanceOf(provider), BUDGET + 1, "the measured call paid");
-        assertLe(g.total, 769_400, "pin: measured 769,085");
+        assertLe(g.total, 769_900, "pin: measured 769,612");
     }
 
     function test_gas_forfeit_steady() public {
@@ -92,7 +95,7 @@ contract EvaluatorGasSteadyTest is StandardsGasBase {
         TxGas memory g = _measure(provider, address(evaluator), data, _cold8183());
         _log("forfeit, steady", g);
         assertEq(uint8(_status(submittedJob)), uint8(AgenticCommerce.JobStatus.Rejected), "the measured call rejected");
-        assertLe(g.total, 79_100, "pin: measured 78,840");
+        assertLe(g.total, 79_000, "pin: measured 78,779");
     }
 }
 
@@ -112,7 +115,7 @@ contract EvaluatorGasNoFeeTest is StandardsGasBase {
         TxGas memory g = _evaluateTx(submittedJob);
         _log("evaluate, no evaluator fee, steady", g);
         assertEq(token.balanceOf(provider), BUDGET + 1, "the measured call paid");
-        assertLe(g.total, 760_800, "pin: measured 760,498");
+        assertLe(g.total, 761_300, "pin: measured 761,025");
     }
 }
 
@@ -129,7 +132,7 @@ contract EvaluatorGasFirstTest is StandardsGasBase {
         TxGas memory g = _evaluateTx(submittedJob);
         _log("evaluate, evaluator fee forwarded, first payment, last job held", g);
         assertEq(token.balanceOf(provider), BUDGET, "the measured call paid");
-        assertLe(g.total, 781_700, "pin: measured 781,385");
+        assertLe(g.total, 782_200, "pin: measured 781,912");
     }
 }
 
@@ -154,7 +157,20 @@ contract ValidatorGasTest is StandardsGasBase {
 
     function _respondTx(bytes32 claimed, bytes32 salt) internal returns (TxGas memory) {
         bytes memory data = abi.encodeCall(
-            ProofValidator8004.respond, (agentId, soloId, commitment, claimed, salt, soloEntry, output, proof)
+            ProofValidator8004.respond,
+            (
+                agentId,
+                soloId,
+                commitment,
+                claimed,
+                salt,
+                soloEntry,
+                address(adapterV4),
+                SOLO,
+                SOLO_VERIFY_GAS_V2,
+                output,
+                proof
+            )
         );
         return _measure(relayer, address(validator), data, _cold8004());
     }
@@ -165,7 +181,7 @@ contract ValidatorGasTest is StandardsGasBase {
         (,, uint8 r,,,) =
             validation.getValidationStatus(validator.requestHashOf(agentId, soloId, commitment, outputHash, "passed"));
         assertEq(r, 100, "the measured call answered");
-        assertLe(g.total, 804_100, "pin: measured 803,767");
+        assertLe(g.total, 804_500, "pin: measured 804,293");
     }
 
     function test_gas_respond_0() public {
@@ -175,7 +191,7 @@ contract ValidatorGasTest is StandardsGasBase {
             validator.requestHashOf(agentId, soloId, commitment, wrongHash, "contradicted")
         );
         assertTrue(rh != bytes32(0), "the measured call answered");
-        assertLe(g.total, 784_200, "pin: measured 783,939");
+        assertLe(g.total, 784_700, "pin: measured 784,465");
     }
 
     function test_gas_respond_100_again() public {
@@ -185,6 +201,6 @@ contract ValidatorGasTest is StandardsGasBase {
             validation.getValidationStatus(validator.requestHashOf(agentId, soloId, commitment, outputHash, "again"));
         assertEq(r, 100, "answered 100");
         assertEq(t, block.timestamp, "the measured call answered again");
-        assertLe(g.total, 724_500, "pin: measured 724,184");
+        assertLe(g.total, 725_000, "pin: measured 724,709");
     }
 }

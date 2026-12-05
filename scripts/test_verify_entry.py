@@ -11,23 +11,21 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import verify_entry as v  # noqa: E402
 
+# The v3.0 ids (deployments/base-sepolia.json). The id has always hashed the proof system and the
+# entry's code hashes and numbers in this order, so the v3.0 and v3.1 ids still follow from their fields.
 SOLO_ID = bytes.fromhex("c302c6867eddfdcd201bbe7fb653191da6ee4c1a178e7df821e9ebca01b6ff9b")
 K8_ID = bytes.fromhex("ff34bcad7f2abcb126327e61b648bae1d6a446ad3bd15924ec2218c742d51107")
 
-with open(os.path.join(v.REPO, "deployments", "base-sepolia.json")) as _f:
-    DEPLOYED = {k: a.lower() for k, a in json.load(_f)["contracts"].items()}
-
-# The two entries as registered on the testnet, read with entry().
+# The two v3.0 entries, without the addresses those entries also held.
 SOLO_ENTRY = {
-    "adapter": DEPLOYED["Halo2EzklAdapter"], "lanes": 1, "outputSize": 320, "verifyGas": 600000,
-    "target": DEPLOYED["soloVerifier"],
+    "lanes": 1, "outputSize": 320, "minVerifyGas": 600000,
     "adapterCodeHash": "0xbfc219d647efafebb7db189aa5b4f35703e4fbb226ff9ba9b9b907c56b1f84cf",
     "targetCodeHash": "0x8cd0b80f6b67e187a9ee98478fdd1278b8e1b666d666d442920aaf911f485f49",
     "vkHash": "0x13cff0426abe00c941934bdd6bb7757f2e703fb9f6862bf08a783eeca08b4ff2",
     "emptyLane": "0x" + "00" * 32,
 }
 K8_ENTRY = {
-    **SOLO_ENTRY, "lanes": 8, "verifyGas": 660000, "target": DEPLOYED["k8Verifier"],
+    **SOLO_ENTRY, "lanes": 8, "minVerifyGas": 660000,
     "targetCodeHash": "0x471c8109f1a03375b17ae6afd421f5857346edf92bf37fce1c7b90a3e02d7ef1",
     "vkHash": "0xdd03fb0c69e96cc02cbcc6bed8ef51665f934c01cddaf2a855bd1c7fce94675f",
 }
@@ -36,10 +34,18 @@ K8_ENTRY = {
 with open(os.path.join(v.REPO, "deployments", "base-sepolia-v3.1.json")) as _f:
     V31 = json.load(_f)
 ADAPTER_V2_CODE_HASH = "0xf48a3f734689da45b258bac271c363e5f52643e387016e9c1f8aa29ae6334839"
-SOLO_ENTRY_V31 = {**SOLO_ENTRY, "adapter": V31["contracts"]["Halo2EzklAdapterV2"].lower(), "verifyGas": 645000,
-                  "adapterCodeHash": ADAPTER_V2_CODE_HASH}
-K8_ENTRY_V31 = {**K8_ENTRY, "adapter": V31["contracts"]["Halo2EzklAdapterV2"].lower(), "verifyGas": 712000,
-                "adapterCodeHash": ADAPTER_V2_CODE_HASH}
+SOLO_ENTRY_V31 = {**SOLO_ENTRY, "minVerifyGas": 645000, "adapterCodeHash": ADAPTER_V2_CODE_HASH}
+K8_ENTRY_V31 = {**K8_ENTRY, "minVerifyGas": 712000, "adapterCodeHash": ADAPTER_V2_CODE_HASH}
+# The v3.2 entries (deployments/base-sepolia-v3.2.json): the same verifiers and floors behind
+# Halo2EzklAdapterV4, whose code is the ERC-8535 asset build at 3400678a. Their ids are the ERC's
+# reference ids.
+with open(os.path.join(v.REPO, "deployments", "base-sepolia-v3.2.json")) as _f:
+    V32 = json.load(_f)
+ADAPTER_V4_CODE_HASH = "0x913833d154a5fa3268c58c66af8adcbde8ed85cb52892657e848012f0f2796f0"
+SOLO_ENTRY_V32 = {**SOLO_ENTRY_V31, "adapterCodeHash": ADAPTER_V4_CODE_HASH}
+K8_ENTRY_V32 = {**K8_ENTRY_V31, "adapterCodeHash": ADAPTER_V4_CODE_HASH}
+ERC_REFERENCE_IDS = {"solo": "0x40936d83e9f1a91879f4a738b1c0aceb68560c1a530bb28c2e2e17acedc00384",
+                     "k8": "0xcbd9f7020d1ba5defffb6c80530dd5e7d2e17d72f12c69259ced773d9926683a"}
 
 # Values from circuits/spike-mlp/MANIFEST.md.
 SOLO_CODE_HASH_STRIPPED = "0xf60aad67ed7bf1b55cc6cb097b1997036617c161fbaa7f0fd80661c3bfc7b17c"
@@ -58,7 +64,7 @@ def fixture_runtime(name):
 
 
 def encode_entry(e):
-    """abi.encode(VerifierEntry): nine static words, in struct order."""
+    """abi.encode(VerifierEntry): seven static words, in struct order."""
     out = b""
     for f in v.ENTRY_FIELDS:
         x = e[f]
@@ -113,18 +119,27 @@ class Ids(unittest.TestCase):
         self.assertEqual(v.hx(v.compute_id(PROOF_SYSTEM, SOLO_ENTRY_V31)), V31["verifierIds"]["solo"])
         self.assertEqual(v.hx(v.compute_id(PROOF_SYSTEM, K8_ENTRY_V31)), V31["verifierIds"]["k8"])
 
-    def test_the_default_deployment_is_v31(self):
-        self.assertTrue(v.DEFAULT_DEPLOYMENT.endswith(os.path.join("deployments", "base-sepolia-v3.1.json")))
-        self.assertEqual(V31["contracts"]["VerifierRegistry"].lower(), DEPLOYED["VerifierRegistry"])
+    def test_v32_ids_are_the_erc_reference_ids(self):
+        for name, entry in (("solo", SOLO_ENTRY_V32), ("k8", K8_ENTRY_V32)):
+            with self.subTest(name):
+                self.assertEqual(V32["entries"][name], entry)
+                self.assertEqual(v.hx(v.compute_id(PROOF_SYSTEM, entry)), ERC_REFERENCE_IDS[name])
+                self.assertEqual(V32["verifierIds"][name], ERC_REFERENCE_IDS[name])
 
-    def test_every_field_but_the_addresses_is_in_the_id(self):
-        changes = {"lanes": 2, "outputSize": 352, "verifyGas": 600001, "vkHash": "0x" + "11" * 32,
+    def test_the_default_deployment_is_v32(self):
+        self.assertTrue(v.DEFAULT_DEPLOYMENT.endswith(os.path.join("deployments", "base-sepolia-v3.2.json")))
+        for name, c in v.CIRCUITS.items():
+            with self.subTest(name):
+                self.assertIn(c["copy"], V32["contracts"])
+        self.assertIn("Halo2EzklAdapterV4", V32["contracts"])
+
+    def test_every_field_is_in_the_id_and_no_address_is_in_the_entry(self):
+        changes = {"lanes": 2, "outputSize": 352, "minVerifyGas": 600001, "vkHash": "0x" + "11" * 32,
                    "targetCodeHash": "0x" + "22" * 32, "adapterCodeHash": "0x" + "33" * 32, "emptyLane": "0x" + "44" * 32}
+        self.assertEqual(set(changes), set(v.ENTRY_FIELDS))
         for field, value in changes.items():
             with self.subTest(field):
                 self.assertNotEqual(v.compute_id(PROOF_SYSTEM, {**SOLO_ENTRY, field: value}), SOLO_ID)
-        moved = {**SOLO_ENTRY, "adapter": "0x" + "55" * 20, "target": "0x" + "66" * 20}
-        self.assertEqual(v.compute_id(PROOF_SYSTEM, moved), SOLO_ID)
         self.assertNotEqual(v.compute_id(v.keccak256(b"another system"), SOLO_ENTRY), SOLO_ID)
 
     def test_decode_entry(self):
@@ -134,9 +149,9 @@ class Ids(unittest.TestCase):
 ADAPTER_CODE = b"\x60\x80adapter"
 
 
-def view_for(entry, target_code, adapter_code=ADAPTER_CODE, proof_system=PROOF_SYSTEM, entry_hash=None):
+def view_for(entry, target_code, adapter_code=ADAPTER_CODE, proof_system=PROOF_SYSTEM, entry_hash=None, exists=True):
     raw = encode_entry(entry)
-    return {"entry": v.decode_entry(raw), "entryRaw": raw,
+    return {"entry": v.decode_entry(raw), "entryRaw": raw, "exists": exists,
             "entryHash": entry_hash if entry_hash is not None else v.keccak256(raw),
             "registryCode": b"\x60\x80registry", "targetCode": target_code, "adapterCode": adapter_code,
             "proofSystem": proof_system}
@@ -183,12 +198,12 @@ class Compare(unittest.TestCase):
         self.assertEqual(self.failing(vk=bytes(vk)), {"keccak256(regenerated verifying key) = entry.vkHash"})
 
     def test_not_registered(self):
-        zero = {**self.entry, "adapter": "0x" + "00" * 20}
-        view = view_for(zero, b"", entry_hash=b"\x00" * 32)
+        zero = {f: 0 if isinstance(x, int) else "0x" + "00" * 32 for f, x in self.entry.items()}
+        view = view_for(zero, b"", entry_hash=b"\x00" * 32, exists=False)
         self.assertEqual(self.failing(view=view), {"entry is registered"})
 
     def test_entry_not_the_registered_one(self):
-        view = view_for({**self.entry, "verifyGas": 1}, SOLO_RUNTIME, entry_hash=v.keccak256(encode_entry(self.entry)))
+        view = view_for({**self.entry, "minVerifyGas": 1}, SOLO_RUNTIME, entry_hash=v.keccak256(encode_entry(self.entry)))
         self.assertEqual(self.failing(view=view), {
             "entry() is the registered entry (keccak256 of its encoding = entryHash)",
             "verifier id = computeId(proof system, entry)"})
@@ -204,14 +219,14 @@ class Compare(unittest.TestCase):
 
     def test_adapter(self):
         self.assertEqual(self.failing(view=view_for(self.entry, SOLO_RUNTIME, adapter_code=b"\x60\x80other")),
-                         {"adapter's code hash = entry.adapterCodeHash"})
+                         {"adapter copy's code hash = entry.adapterCodeHash"})
         other = v.keccak256(b"groth16")
         self.assertEqual(self.failing(view=view_for(self.entry, SOLO_RUNTIME, proof_system=other)),
                          {"adapter reports the EZKL proof system", "verifier id = computeId(proof system, entry)"})
 
     def test_code_at_the_address_is_not_the_registered_code(self):
         self.assertEqual(self.failing(view=view_for(self.entry, K8_RUNTIME)), {
-            "verifier's code hash = entry.targetCodeHash",
+            "verifier copy's code hash = entry.targetCodeHash",
             "regenerated verifier = on-chain verifier, metadata trailer removed"})
 
     def test_delegated_verifier(self):

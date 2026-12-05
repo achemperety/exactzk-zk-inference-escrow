@@ -1,10 +1,10 @@
 /**
  * The auth-capture policy route end to end, on a local fork of Base Sepolia (clients/e2e/policy-fork.sh):
- * Circle's USDC, x402's canonical escrow and collector, and the v3.1 registry with its solo entry, all as
+ * Circle's USDC, x402's canonical escrow and collector, and the v3.2 registry with its solo entry, all as
  * deployed. `ProofCapturePolicy` and `PolicyCaptureOperator` are deployed on the fork only, from `out/`.
  *
  * A hold placed through the client is refused with `ProofInvalid` (a tampered proof), `VerifierUnavailable`
- * (an entry that is not the registered one; the verifier's code changed) and `Denied` (data for other terms),
+ * (an entry that is not the registered one; the presented verifier's code changed) and `Denied` (data for other terms),
  * each mapped to its errorReason, with nothing moved; then the published proof captures it, and the output is
  * read from the capture's call data. A second hold is left unproven: the payer cannot reclaim it before the
  * capture deadline, nobody can capture it from then on, and the payer reclaims it.
@@ -64,7 +64,7 @@ async function main() {
   const block = await pub.getBlockNumber();
   const base = loadDeployment(ROOT);
   const published = JSON.parse(readFileSync(join(ROOT, "clients", "ts", "published", "solo-proof.json"), "utf8"));
-  console.log(`fork of Base Sepolia at block ${block}; v3.1 registry ${base.contracts.VerifierRegistry}`);
+  console.log(`fork of Base Sepolia at block ${block}; v3.2 registry ${base.contracts.VerifierRegistry}`);
 
   const policy = await deploy("ProofCapturePolicy", encodeAbiParameters([{ type: "address" }], [base.contracts.VerifierRegistry]));
   const operator = await deploy("PolicyCaptureOperator", encodeAbiParameters([{ type: "address" }, { type: "address" }], ["0xf96815976523E00e65Be8f34cA5e64b4f41EB19c", policy]));
@@ -107,8 +107,8 @@ async function main() {
   expect(a.paymentInfo.authorizationExpiry === tA + 3600 && a.paymentInfo.refundExpiry === tA + 3600, "the capture deadline is an hour from the chain's time, by default");
   expect((await balance(payer.address)) === 9n * AMOUNT, "the payer's 1 USDC left for the escrow");
 
-  const data = (o: Partial<{ output: Hex; proof: Hex; entry: typeof a.entry; receiverAuthorizer: Address }> = {}) =>
-    policyData({ receiverAuthorizer: SERVER, ...terms, entry: a.entry, output: published.output, proof: published.proof, ...o });
+  const data = (o: Partial<{ output: Hex; proof: Hex; entry: typeof a.presented.entry; receiverAuthorizer: Address }> = {}) =>
+    policyData({ receiverAuthorizer: SERVER, ...terms, ...a.presented, output: published.output, proof: published.proof, ...o });
   const flipped = (h: Hex, i: number) => {
     const b = Buffer.from(h.slice(2), "hex");
     b[i] ^= 1;
@@ -132,14 +132,14 @@ async function main() {
   expect(reasons.tampered === "invalid_auth_capture_evm_proof_invalid", "tampered proof -> invalid_auth_capture_evm_proof_invalid");
   reasons.otherOutput = await refusal("an output the proof does not prove", data({ output: flipped(published.output, 31) }), "ProofInvalid");
   expect(reasons.otherOutput === "invalid_auth_capture_evm_proof_invalid", "other output -> invalid_auth_capture_evm_proof_invalid");
-  reasons.wrongEntry = await refusal("an entry that is not the registered one", data({ entry: { ...a.entry, verifyGas: a.entry.verifyGas + 1 } }), "VerifierUnavailable");
+  reasons.wrongEntry = await refusal("an entry that is not the registered one", data({ entry: { ...a.presented.entry, minVerifyGas: a.presented.entry.minVerifyGas + 1 } }), "VerifierUnavailable");
   expect(reasons.wrongEntry === "invalid_auth_capture_evm_verifier_unavailable", "wrong entry -> invalid_auth_capture_evm_verifier_unavailable");
 
-  const code = (await pub.getCode({ address: a.entry.target }))!;
-  await node.setCode({ address: a.entry.target, bytecode: "0x600160005260206000f3" }); // answers true to anything
-  reasons.codeChanged = await refusal("the verifier's code is not the registered code", data(), "VerifierUnavailable");
+  const code = (await pub.getCode({ address: a.presented.target }))!;
+  await node.setCode({ address: a.presented.target, bytecode: "0x600160005260206000f3" }); // answers true to anything
+  reasons.codeChanged = await refusal("the presented verifier's code is not the registered code", data(), "VerifierUnavailable");
   expect(reasons.codeChanged === "invalid_auth_capture_evm_verifier_unavailable", "code changed -> invalid_auth_capture_evm_verifier_unavailable");
-  await node.setCode({ address: a.entry.target, bytecode: code });
+  await node.setCode({ address: a.presented.target, bytecode: code });
 
   reasons.otherTerms = await refusal("data for other terms (another receiver authorizer)", data({ receiverAuthorizer: receiver.address }), "Denied");
   expect(reasons.otherTerms === "invalid_auth_capture_evm_policy_denied", "other terms -> invalid_auth_capture_evm_policy_denied");

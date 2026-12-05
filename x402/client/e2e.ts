@@ -29,8 +29,9 @@ const SERVER = process.env.SERVER_URL ?? "http://127.0.0.1:8402/infer";
 const RPC = process.env.RPC_URL ?? "http://127.0.0.1:8545";
 const d = JSON.parse(readFileSync(join(STATE, "deployment.json"), "utf8"));
 
-// The local node's published default account 1: a public test key, worthless on any real network.
-const payer = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
+// A fresh throwaway key drawn by x402/run_e2e.sh for this run (x402/fresh_accounts.sh), funded on the local node only.
+if (!process.env.X402_PAYER_KEY) throw new Error("X402_PAYER_KEY is not set: run this through x402/run_e2e.sh");
+const payer = privateKeyToAccount(process.env.X402_PAYER_KEY as Hex);
 const chain = { id: 84532, name: "local", nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [RPC] } } } as const;
 const pub = createPublicClient({ chain, transport: http(RPC) });
 const erc20 = parseAbi(["function balanceOf(address) view returns (uint256)"]);

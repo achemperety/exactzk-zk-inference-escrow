@@ -30,6 +30,11 @@ import {ProofCheck, ProofStatus} from "./ProofCheck.sol";
 /// - `voidByReceiver`: the payment's receiver may give the hold back to the payer before the capture
 ///   deadline. After it, the payer reclaims the hold from the escrow itself.
 ///
+/// Whoever presents the proof names the copies of the entry's code to run (`adapter`, `target`) and
+/// the gas handed to the adapter (`verifyGas`, at least the entry's `minVerifyGas`). The payer's salt
+/// binds none of them. Anyone may present until the escrow's capture deadline (authorization expiry,
+/// for a charge), so a poor choice by one presenter leaves the way open for the next.
+///
 /// A proof that does not verify, or a verifier that cannot be run, reverts and changes nothing. No
 /// owner, no fee of its own, no storage.
 contract AuthCaptureProofOperator {
@@ -59,8 +64,8 @@ contract AuthCaptureProofOperator {
 
     /// @notice The verifier ran and did not accept, or the output does not fit the entry.
     error ProofInvalid();
-    /// @notice Unknown verifier, an entry that is not its registered entry, or code that is not the
-    /// registered code.
+    /// @notice Unknown verifier, an entry that is not its registered entry, copies that do not have
+    /// the registered code, or a check that ran without a definite answer (for example out of gas).
     error VerifierUnavailable(bytes32 verifierId);
     /// @notice The payment's salt is not bound to these terms and this salt nonce.
     error TermsMismatch();
@@ -104,15 +109,23 @@ contract AuthCaptureProofOperator {
     /// @notice Capture the whole hold for the receiver with a valid proof for the payment's terms.
     /// Anyone may call this.
     /// @param e The registered entry of `t.verifierId`, checked against the registry's hash of it.
+    /// @param adapter A live copy of the entry's adapter, chosen by the presenter.
+    /// @param target A live copy of the entry's verifier, or `address(0)` if the entry has none.
+    /// @param verifyGas Gas handed to the adapter; at least `e.minVerifyGas`. Reverts with
+    /// `ProofCheck.GasBelowMinimum` below that, and with `ProofCheck.InsufficientGasForVerifier` if
+    /// the transaction cannot spare it.
     /// @param output The circuit's public output, `e.outputSize` bytes.
     function captureWithProof(
         IAuthCaptureEscrow.PaymentInfo calldata paymentInfo,
         Terms calldata t,
         VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
         bytes calldata output,
         bytes calldata proof
     ) external {
-        bytes32 digest = _requireProof(paymentInfo, t, e, output, proof);
+        bytes32 digest = _requireProof(paymentInfo, t, e, adapter, target, verifyGas, output, proof);
         bytes32 paymentInfoHash = escrow.getHash(paymentInfo);
         (, uint120 capturable,) = escrow.paymentState(paymentInfoHash);
         escrow.capture(paymentInfo, capturable, _minFee(paymentInfo, capturable), paymentInfo.feeReceiver);
@@ -120,17 +133,21 @@ contract AuthCaptureProofOperator {
     }
 
     /// @notice Collect and pay out in one step with a valid proof for the payment's terms: the payer's
-    /// authorization goes straight to the receiver, with no hold. Anyone may call this.
+    /// authorization goes straight to the receiver, with no hold. Anyone may call this. The proof's
+    /// arguments are as for `captureWithProof`.
     function chargeWithProof(
         IAuthCaptureEscrow.PaymentInfo calldata paymentInfo,
         address tokenCollector,
         bytes calldata collectorData,
         Terms calldata t,
         VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
         bytes calldata output,
         bytes calldata proof
     ) external {
-        bytes32 digest = _requireProof(paymentInfo, t, e, output, proof);
+        bytes32 digest = _requireProof(paymentInfo, t, e, adapter, target, verifyGas, output, proof);
         uint256 amount = paymentInfo.maxAmount;
         escrow.charge(
             paymentInfo, amount, tokenCollector, collectorData, _minFee(paymentInfo, amount), paymentInfo.feeReceiver
@@ -167,12 +184,17 @@ contract AuthCaptureProofOperator {
         IAuthCaptureEscrow.PaymentInfo calldata paymentInfo,
         Terms calldata t,
         VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
         bytes calldata output,
         bytes calldata proof
     ) private view returns (bytes32) {
         if (paymentInfo.operator != address(this)) revert WrongOperator();
         if (paymentInfo.salt != boundSalt(t.verifierId, t.inputCommitment, t.saltNonce)) revert TermsMismatch();
-        ProofStatus status = ProofCheck.checkOne(registry, t.verifierId, e, t.inputCommitment, output, proof);
+        ProofStatus status = ProofCheck.checkOne(
+            registry, t.verifierId, e, adapter, target, verifyGas, t.inputCommitment, output, proof
+        );
         if (status == ProofStatus.Unverifiable) revert VerifierUnavailable(t.verifierId);
         if (status != ProofStatus.Valid) revert ProofInvalid();
         return ClaimDigest.compute(t.verifierId, t.inputCommitment, keccak256(output));

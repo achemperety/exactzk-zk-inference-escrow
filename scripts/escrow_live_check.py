@@ -8,7 +8,7 @@ Read-only. At one block it reads the runtime code at the two canonical v1.1 addr
 contracts from the pinned source with the repository's deploy profile (solc 0.8.28, Cancun, via-IR,
 100,000 optimiser runs; OpenZeppelin v5.0.2 and solady as its remappings.txt names them), and compares
 the code with the CBOR metadata removed and every immutable zeroed. It also prints the code hash the
-deployment script pins (script/DeployBaseSepolia.s.sol). Needs `cast` (Foundry).
+deployment script pins (script/DeployV32BaseSepolia.s.sol). Needs `cast` (Foundry).
 """
 import json, os, re, shutil, subprocess, sys
 

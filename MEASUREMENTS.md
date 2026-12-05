@@ -2,6 +2,36 @@
 
 Every gas figure of version 3, next to the previous version's figure for the same job where one exists. Re-run on the final code on 2026-11-24. Method, breakdowns and the tests behind each row are in the folders under `measurements/`. The testnet rows are receipts from Base Sepolia, each with its transaction hash in `measurements/2026-11-24-testnet/`.
 
+## Version 3.2 (`v3.2.0-testnet`)
+
+Version 3.2 follows ERC-8535 as of pull request 2297 at `3400678a`. It was deployed on Base Sepolia on 2026-12-05 (`deployments/base-sepolia-v3.2.json`, [docs/deployment-notes.md](docs/deployment-notes.md)); the figures below are local. Registry entries hold code hashes only. Whoever presents a proof names live copies of the adapter and the verifier, and the gas for the adapter, at least the entry's `minVerifyGas`. The check passes the entry's `vkHash` to the adapter. The adapter is `Halo2EzklAdapterV4`, the ERC's reference adapter. Measured locally on 2026-12-05, with the method below, against `main` at `ac6007e` (v3.1's contracts) under the same tests. The figures are EVM gas, with a test token, every account cold, steady unless the row says otherwise. Not yet measured on the testnet.
+
+What moves the figures:
+
+- **The adapter call, on every check.** `Halo2EzklAdapterV4` probes the four precompiles the verifiers call before it calls the verifier (524 gas), and it receives the entry's `vkHash`, one more word of call data (52 gas). An EZKL verifier embeds its key, so the adapter does not read it.
+- **Call data.** The entry no longer carries the two addresses. Beside it, each proof transaction carries the presenter's adapter, target and gas: one word more in all.
+- **A smaller entry.** It is seven words instead of nine, so hashing it costs less, and reading it from the registry costs less (the check by id, `recordCheck`). `register` costs 22,823 less.
+
+| Job | main (v3.1) | v3.2 | Change |
+|---|---:|---:|---:|
+| `settle`, steady | 747,621 | **747,978** | +357 |
+| `open` + `release`: `release`, steady | 714,309 | **714,585** | +276 |
+| K=8 batch, one channel, steady | 861,094 | **861,918** | +824 |
+| K=8 batch, eight channels, steady | 909,342 | **910,190** | +848 |
+| K=16 batch, sixteen channels, steady | 1,137,131 | **1,137,750** | +619 |
+| `captureWithProof`, steady | 735,894 | **736,251** | +357 |
+| `chargeWithProof`, steady | 812,487 | **812,965** | +478 |
+| `captureWithPolicy`, steady | 739,953 | **740,761** | +808 |
+| ERC-8183 `evaluate`, with the evaluator fee, steady | 769,173 | **769,612** | +439 |
+| ERC-8004 `respond`, 100 | 803,851 | **804,293** | +442 |
+| `batch-settlement` claim gate, one claim, steady | 793,587 | **794,077** | +490 |
+| Two-step record: `recordCheck`, a fresh record | 727,978 | **727,040** | −938 |
+| The check on top of the verifier, solo, entry supplied | 17,539 | **18,087** | +548 |
+| The check on top of the verifier, solo, entry read by id | 28,430 | **26,687** | −1,743 |
+| `VerifierRegistry.register`, first entry | 148,005 | **125,182** | −22,823 |
+
+Transactions that verify nothing moved by −49 to +70 gas, the bytecode of each contract having changed. The tests that pin figures now pin these (`test/*Gas.t.sol`, `test/ProofCheck.t.sol`, `test/VerifierRegistry.t.sol`). The channel sweep (a target that accepts everything, K = 1 to 32) now runs behind adapter V4 instead of the v3.0 adapter, which the check can no longer call. Its execution figures moved by +17 to +889 and its call data by +128 to +188; the steady cost per frame is 12,690.8 gas, against the 14,000 limit.
+
 ## Version 3.1 (`v3.1.0-testnet`)
 
 Version 3.1 fixes [docs/known-issues/2026-11-out-of-gas-as-invalid.md](docs/known-issues/2026-11-out-of-gas-as-invalid.md). It was deployed on Base Sepolia on 2026-11-26 (`deployments/base-sepolia-v3.1.json`) and re-measured on the testnet and locally the same day (`measurements/2026-11-26-testnet-v3.1/`). Each proof verification costs a little more:

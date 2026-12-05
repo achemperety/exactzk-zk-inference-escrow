@@ -72,7 +72,7 @@ abstract contract SoloForkBase is SoloSettlementBase, GasMeter {
             USDC,
             implementation,
             address(registry),
-            address(adapter),
+            address(adapterV4),
             SOLO,
             payer,
             provider,
@@ -81,7 +81,10 @@ abstract contract SoloForkBase is SoloSettlementBase, GasMeter {
     }
 
     function _settleTx(Terms memory t, bytes memory sig) internal returns (TxGas memory) {
-        bytes memory data = abi.encodeCall(SoloSettlement.settle, (t, soloEntry, VALID_BEFORE, sig, output, proof));
+        bytes memory data = abi.encodeCall(
+            SoloSettlement.settle,
+            (t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, VALID_BEFORE, sig, output, proof)
+        );
         return _measure(address(settlement), data, _cold());
     }
 
@@ -94,7 +97,10 @@ abstract contract SoloForkBase is SoloSettlementBase, GasMeter {
     }
 
     function _releaseTx() internal returns (TxGas memory) {
-        bytes memory data = abi.encodeCall(SoloSettlement.release, (_usdcTerms("gas"), soloEntry, output, proof));
+        bytes memory data = abi.encodeCall(
+            SoloSettlement.release,
+            (_usdcTerms("gas"), soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof)
+        );
         return _measure(address(settlement), data, _cold());
     }
 
@@ -168,7 +174,7 @@ contract SoloForkSteadyTest is SoloForkBase {
         bytes memory sig = _authorize(walletOwnerKey, address(wallet), address(settlement), AMOUNT, _paymentId(t));
         wallet.setAccepting(false);
         vm.expectRevert(bytes("FiatTokenV2: invalid signature"));
-        settlement.settle(t, soloEntry, VALID_BEFORE, sig, output, proof);
+        settlement.settle(t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, VALID_BEFORE, sig, output, proof);
     }
 }
 
