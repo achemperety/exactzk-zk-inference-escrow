@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPublicClient, createWalletClient, encodePacked, http, parseAbi, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { ABI, CHAIN_ID, USDC, baseSepolia, checkedEntry, loadDeployment, random32, requestId, signReceive, termsArg, tokenDomain, type Terms } from "../src/index.js";
+import { ABI, CHAIN_ID, USDC, baseSepolia, loadDeployment, presentation, random32, requestId, signReceive, termsArg, tokenDomain, type Terms } from "../src/index.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const RPC = process.env.RPC_URL ?? "https://sepolia.base.org";
@@ -27,11 +27,12 @@ const q = JSON.parse(readFileSync(join(ROOT, "deployments", "base-sepolia-quicks
 const published = (name: string) => JSON.parse(readFileSync(join(ROOT, "clients", "ts", "published", name), "utf8"));
 
 const CONFIG = "(address payer, address payTo, address asset, bytes32 verifierSetHash, uint40 proveWindow, uint40 challengeWindow, bytes32 salt)";
-const ENTRY = "(address adapter, uint32 lanes, uint32 outputSize, uint32 verifyGas, address target, bytes32 adapterCodeHash, bytes32 targetCodeHash, bytes32 vkHash, bytes32 emptyLane)";
 const CHANNEL = parseAbi([
+  "struct VerifierEntry { uint32 lanes; uint32 outputSize; uint32 minVerifyGas; bytes32 adapterCodeHash; bytes32 targetCodeHash; bytes32 vkHash; bytes32 emptyLane; }",
+  "struct ChannelConfig { address payer; address payTo; address asset; bytes32 verifierSetHash; uint40 proveWindow; uint40 challengeWindow; bytes32 salt; }",
   `function channelId(${CONFIG} c) view returns (bytes32)`,
   `function openChannel(${CONFIG} c, uint256 deposit, uint256 validBefore, bytes paymentSig) returns (bytes32)`,
-  `function settleBatch(${ENTRY} e, bytes32[] verifierSet, uint256 setIndex, ${CONFIG}[] channels, bytes frames, bytes32[] commitments, bytes outputs, bytes proof)`,
+  "function settleBatch(VerifierEntry e, address adapter, address target, uint256 verifyGas, bytes32[] verifierSet, uint256 setIndex, ChannelConfig[] channels, bytes frames, bytes32[] commitments, bytes outputs, bytes proof)",
 ]);
 
 async function send(label: string, request: Parameters<typeof wallet.writeContract>[0]) {
@@ -44,7 +45,7 @@ async function send(label: string, request: Parameters<typeof wallet.writeContra
 async function escrow() {
   const p = published("solo-proof.json");
   const settlement = d.contracts.SoloSettlement;
-  const entry = await checkedEntry(pub, d, d.verifierIds.solo);
+  const shown = await presentation(pub, d, d.verifierIds.solo);
   const now = Math.floor(Date.now() / 1000);
   const t: Terms = {
     payer: account.address, payTo: q.payee, asset: USDC, amount: q.price, verifierId: d.verifierIds.solo,
@@ -57,13 +58,13 @@ async function escrow() {
   });
   const args = { address: settlement, abi: ABI.settlement, account, chain: baseSepolia } as const;
   await send("SoloSettlement.open", { ...args, functionName: "open", args: [termsArg(t), validBefore, sig] });
-  await send("SoloSettlement.release", { ...args, functionName: "release", args: [termsArg(t), entry, p.output, p.proof] });
+  await send("SoloSettlement.release", { ...args, functionName: "release", args: [termsArg(t), shown.entry, shown.adapter, shown.target, shown.verifyGas, p.output, p.proof] });
 }
 
 async function batch() {
   const p = published("k8-proof.json");
   const channel = d.contracts.ChannelSettlement;
-  const entry = await checkedEntry(pub, d, d.verifierIds.k8);
+  const shown = await presentation(pub, d, d.verifierIds.k8);
   const amount = 1000n; // 0.001 USDC per voucher
   const config = {
     payer: account.address, payTo: q.payee, asset: USDC,
@@ -98,7 +99,7 @@ async function batch() {
       });
       frames = `${frames}${encodePacked(["uint16", "uint48", "uint96", "uint40", "uint16", "bytes"], [0, seq, amount, proveBy, 65, voucher]).slice(2)}` as Hex;
     }
-    await send(label, { ...args, functionName: "settleBatch", args: [entry, [d.verifierIds.k8], 0n, [config], frames, p.commitments, p.outputs, p.proof] });
+    await send(label, { ...args, functionName: "settleBatch", args: [shown.entry, shown.adapter, shown.target, shown.verifyGas, [d.verifierIds.k8], 0n, [config], frames, p.commitments, p.outputs, p.proof] });
   }
 }
 

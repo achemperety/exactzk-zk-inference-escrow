@@ -7,10 +7,10 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BaseError, ContractFunctionRevertedError, encodeErrorResult, keccak256, toBytes, type Hex } from "viem";
+import { BaseError, ContractFunctionRevertedError, encodeErrorResult, getAddress, keccak256, toBytes, type Hex } from "viem";
 import {
   ABI, CAPTURE_POLICY_STATUS_ID, ZERO, boundSalt, decodePolicyData, policyData, proofSaltNonce, reasonOf, statusWord,
-  type VerifierEntry,
+  type Presentation,
 } from "../src/index.js";
 
 const refused = (word: Hex) =>
@@ -67,15 +67,21 @@ test("the ICapturePolicyStatus interface id is captureStatus ^ chargeStatus (0x2
   assert.equal(CAPTURE_POLICY_STATUS_ID, "0xb5cf29ec");
 });
 
-test("the policy data round-trips, with policy zero on the custom route", () => {
-  const entry = {
-    adapter: `0x${"0a".repeat(20)}`, lanes: 1, outputSize: 320, verifyGas: 645_000, target: `0x${"0b".repeat(20)}`,
-    adapterCodeHash: `0x${"01".repeat(32)}`, targetCodeHash: `0x${"02".repeat(32)}`, vkHash: `0x${"03".repeat(32)}`, emptyLane: `0x${"00".repeat(32)}`,
-  } as VerifierEntry;
-  const d = { receiverAuthorizer: `0x${"33".repeat(20)}`, verifierId: `0x${"0c".repeat(32)}`, inputCommitment: `0x${"0d".repeat(32)}`, entry, output: "0x1234", proof: "0xabcd" } as const;
+test("the policy data round-trips, with policy zero on the custom route, the copies and the gas beside the entry", () => {
+  const shown: Presentation = {
+    entry: {
+      lanes: 1, outputSize: 320, minVerifyGas: 645_000,
+      adapterCodeHash: `0x${"01".repeat(32)}`, targetCodeHash: `0x${"02".repeat(32)}`, vkHash: `0x${"03".repeat(32)}`, emptyLane: `0x${"00".repeat(32)}`,
+    },
+    adapter: getAddress(`0x${"0a".repeat(20)}`), target: getAddress(`0x${"0b".repeat(20)}`), verifyGas: 700_000n,
+  };
+  const d = { receiverAuthorizer: `0x${"33".repeat(20)}`, verifierId: `0x${"0c".repeat(32)}`, inputCommitment: `0x${"0d".repeat(32)}`, ...shown, output: "0x1234", proof: "0xabcd" } as const;
   const back = decodePolicyData(policyData(d));
   assert.equal(back.policy, ZERO);
   assert.equal(back.output, "0x1234");
   assert.equal(back.proof, "0xabcd");
-  assert.equal(back.entry.verifyGas, 645_000);
+  assert.deepEqual(back.entry, shown.entry);
+  assert.equal(back.adapter, shown.adapter);
+  assert.equal(back.target, shown.target);
+  assert.equal(back.verifyGas, 700_000n);
 });

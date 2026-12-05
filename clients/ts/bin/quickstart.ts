@@ -100,7 +100,7 @@ async function main() {
     if (h.outcome !== "held") process.exit(1);
     const c = await captureWithPolicy({
       pub, wallet, deployment: d, paymentInfo: h.paymentInfo,
-      data: policyData({ receiverAuthorizer: q.payee, ...terms, entry: h.entry, output: p.output, proof: p.proof }),
+      data: policyData({ receiverAuthorizer: q.payee, ...terms, ...h.presented, output: p.output, proof: p.proof }),
     });
     console.log(`Capture: ${c.outcome}${c.reason ? ` (${c.reason})` : ""}`);
     if (c.transaction) console.log(`  captureWithPolicy transaction: ${c.transaction} (${c.gasUsed} gas)${explorer(c.transaction)}`);

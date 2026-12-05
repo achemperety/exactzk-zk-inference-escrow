@@ -155,6 +155,7 @@ hash 0x5eb6a7bbac8f237f99f2d5990db4f94188d5315c5ab1811193c27a11b662706b  # runti
 # ── Keywords ────────────────────────────────────────────────────────────────
 kw private_key circuits/spike-mlp/*.py  # variable and argument name; the value is Anvil default key 0
 kw private_key measurements/*/*.py      # argument name; the value is an Anvil default key
+kw private_key x402/fresh_accounts.sh   # the field name in `cast wallet new --json`; the keys of each run stay in its environment
 kw sepolia measurements/2026-09-28-k16/price_k16.py  # read-only fee query against the testnet's public endpoint
 kw sepolia foundry.toml  # comment naming the target testnet whose gas schedule the tests follow
 kw sepolia README.md  # names the testnet in the gas table

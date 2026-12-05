@@ -24,7 +24,10 @@ The answer to a paid request is 200 with a `PAYMENT-RESPONSE` header (base64 JSO
 `SettleResponse`), or 402 with a failing one. A proof that does not verify and a verifier that cannot
 be run map to two distinct `errorReason` values (docs/spec-notes.md, rule 2).
 
-Transactions are sent from the local node's first unlocked default account; the server holds no key.
+Transactions are signed with a fresh throwaway key drawn for this run (`X402_SERVER_KEY`, from
+x402/fresh_accounts.sh) and funded on the local node only. With every proof the server presents the
+registered entry (code hashes only, ERC-8535), the copies of its code the local chain deployed, and the
+entry's `minVerifyGas` as the gas.
 With X402_FAULTS=1 a request may ask the server to present a tampered proof (`"serve": "tampered"`) or
 an entry that is not the registered one (`"serve": "wrong-entry"`), to show the two failures.
 """
@@ -106,10 +109,13 @@ class Chain:
         self.commitment = hexb(d["inputCommitment"])
         self.output = hexb(d["output"])
         self.proof = hexb(d["proof"])
-        e = abi_decode(["(address,uint32,uint32,uint32,address,bytes32,bytes32,bytes32,bytes32)"], hexb(d["entry"]))[0]
-        self.entry = (to_checksum_address(e[0]), e[1], e[2], e[3], to_checksum_address(e[4])) + tuple(e[5:])
+        # (lanes, outputSize, minVerifyGas, adapterCodeHash, targetCodeHash, vkHash, emptyLane)
+        self.entry = tuple(abi_decode(["(uint32,uint32,uint32,bytes32,bytes32,bytes32,bytes32)"], hexb(d["entry"]))[0])
+        self.adapter, self.target = to_checksum_address(d["adapter"]), to_checksum_address(d["target"])
+        self.verify_gas = int(d["verifyGas"])
         if self.w3:
-            self.sender = self.w3.eth.accounts[0]
+            self.account = self.w3.eth.account.from_key(os.environ["X402_SERVER_KEY"])
+            self.sender = self.account.address
             self.settlement = self.w3.eth.contract(address=to_checksum_address(d["settlement"]), abi=artifact("SoloSettlement"))
             self.operator = self.w3.eth.contract(
                 address=to_checksum_address(d["operator"]), abi=artifact("AuthCaptureProofOperator")
@@ -183,21 +189,22 @@ class Chain:
             data = getattr(exc, "data", None) or (exc.args[1] if len(exc.args) > 1 else None)
             raw = hexb(data) if isinstance(data, str) and data.startswith("0x") else b""
             return None, SELECTORS.get(raw[:4], "invalid_proof_gated_evm_simulation_failed")
-        tx = fn.transact({"from": self.sender, "gas": 2_000_000})
-        receipt = self.w3.eth.wait_for_transaction_receipt(tx)
+        tx = fn.build_transaction({"from": self.sender, "gas": 2_000_000, "nonce": self.w3.eth.get_transaction_count(self.sender, "pending")})
+        receipt = self.w3.eth.wait_for_transaction_receipt(self.w3.eth.send_raw_transaction(self.account.sign_transaction(tx).raw_transaction))
         if receipt.status != 1:
             return None, "invalid_proof_gated_evm_transaction_reverted"
         return receipt, None
 
     def presented(self, serve):
-        """The proof and entry the server presents; faults only when allowed."""
+        """The proof, and the entry with the copies of its code and the gas, as the server presents them;
+        faults only when allowed."""
         proof, entry = self.proof, self.entry
         if serve and os.environ.get("X402_FAULTS") == "1":
             if serve == "tampered":
                 proof = proof[:100] + bytes([proof[100] ^ 1]) + proof[101:]
-            elif serve == "wrong-entry":
-                entry = entry[:3] + (entry[3] + 1,) + entry[4:]
-        return proof, entry
+            elif serve == "wrong-entry":  # another minVerifyGas is another entry
+                entry = entry[:2] + (entry[2] + 1,) + entry[3:]
+        return proof, (entry, self.adapter, self.target, self.verify_gas)
 
 
 def terms_tuple(t):
@@ -307,7 +314,7 @@ class Handler(BaseHTTPRequestHandler):
         if flow == "authorization":
             # verify -> resource -> settle: the output exists before the payment moves, and the
             # payment moves only with its proof.
-            receipt, reason = c.send(c.settlement.functions.settle(terms, entry, valid_before, sig, c.output, proof))
+            receipt, reason = c.send(c.settlement.functions.settle(terms, *entry, valid_before, sig, c.output, proof))
             if reason:
                 return self.settle_reply(False, "", payer, reason)
             return self.settle_reply(True, receipt.transactionHash.to_0x_hex(), payer, body={"output": "0x" + c.output.hex()})
@@ -315,7 +322,7 @@ class Handler(BaseHTTPRequestHandler):
         opened, reason = c.send(c.settlement.functions.open(terms, valid_before, sig))
         if reason:
             return self.settle_reply(False, "", payer, reason)
-        released, reason = c.send(c.settlement.functions.release(terms, entry, c.output, proof))
+        released, reason = c.send(c.settlement.functions.release(terms, *entry, c.output, proof))
         if reason:
             extra = {"open": opened.transactionHash.to_0x_hex(), "refundAfter": int(t["proveBy"])}
             return self.settle_reply(False, "", payer, reason, extra)
@@ -359,7 +366,7 @@ class Handler(BaseHTTPRequestHandler):
         # Lifecycle, out of band for a custom operator: capture against the proof.
         proof, entry = c.presented(serve)
         terms = (c.verifier_id, hexb(commitment_hex), salt_nonce)
-        captured, reason = c.send(c.operator.functions.captureWithProof(info, terms, entry, c.output, proof))
+        captured, reason = c.send(c.operator.functions.captureWithProof(info, terms, *entry, c.output, proof))
         # The settle result is the capture's; the hold's transaction and the PaymentInfo (which the
         # payer needs to reclaim an uncaptured hold) go in `extra`.
         extra = {

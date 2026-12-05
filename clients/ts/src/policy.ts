@@ -5,7 +5,7 @@
  *
  * - `holdWithPolicy`: the payer signs x402's ERC-3009 authorization for a payment whose salt binds the
  *   terms (`proofSaltNonce(verifierId, inputCommitment)`), and the hold is placed. Before signing, the
- *   client checks the route (`checkPolicyRoute`), the verifier's entry and its code, and that the policy
+ *   client checks the route (`checkPolicyRoute`), the verifier's entry and the copies of its code, and that the policy
  *   computes the same bound salt.
  * - `captureWithPolicy`: anyone presents the proof. A refusal is the policy's status word mapped to its
  *   `errorReason`, from the simulation; nothing is sent and nothing moves. A capture's output is read
@@ -18,7 +18,7 @@ import {
   type Account, type Address, type Chain, type Hex, type PublicClient, type Transport, type WalletClient,
 } from "viem";
 import { ABI, COLLECTOR, ESCROW, USDC, ZERO, reasonOf, tokenDomain, type Deployment } from "./chain.js";
-import { checkedEntry } from "./direct.js";
+import { presentation, type Presentation } from "./direct.js";
 import { boundSalt, proofSaltNonce, signReceive, type Signer } from "./terms.js";
 
 type Wallet = WalletClient<Transport, Chain, Account>;
@@ -30,7 +30,6 @@ export type PaymentInfo = {
   minFeeBps: number; maxFeeBps: number; feeReceiver: Address; salt: bigint;
 };
 
-export type VerifierEntry = Awaited<ReturnType<typeof checkedEntry>>;
 
 /** `ICapturePolicyStatus`'s ERC-165 id: `captureStatus.selector ^ chargeStatus.selector`. */
 export const CAPTURE_POLICY_STATUS_ID: Hex = (() => {
@@ -48,28 +47,35 @@ const PROOF_DATA = [{
     {
       name: "entry", type: "tuple",
       components: [
-        { name: "adapter", type: "address" }, { name: "lanes", type: "uint32" }, { name: "outputSize", type: "uint32" },
-        { name: "verifyGas", type: "uint32" }, { name: "target", type: "address" }, { name: "adapterCodeHash", type: "bytes32" },
-        { name: "targetCodeHash", type: "bytes32" }, { name: "vkHash", type: "bytes32" }, { name: "emptyLane", type: "bytes32" },
+        { name: "lanes", type: "uint32" }, { name: "outputSize", type: "uint32" }, { name: "minVerifyGas", type: "uint32" },
+        { name: "adapterCodeHash", type: "bytes32" }, { name: "targetCodeHash", type: "bytes32" },
+        { name: "vkHash", type: "bytes32" }, { name: "emptyLane", type: "bytes32" },
       ],
     },
+    { name: "adapter", type: "address" },
+    { name: "target", type: "address" },
+    { name: "verifyGas", type: "uint256" },
     { name: "output", type: "bytes" },
     { name: "proof", type: "bytes" },
   ],
 }] as const;
 
-export type ProofData = {
+/** `ProofCapturePolicy.ProofData` without `policy`: the terms, the entry with the copies of its code and the gas
+ * (a `Presentation`), and the proof. */
+export type ProofData = Presentation & {
   receiverAuthorizer: Address;
   verifierId: Hex;
   inputCommitment: Hex;
-  entry: VerifierEntry;
   output: Hex;
   proof: Hex;
 };
 
 /** `abi.encode(ProofCapturePolicy.ProofData)` for the `"custom"` route: `policy` is zero. */
 export function policyData(d: ProofData): Hex {
-  return encodeAbiParameters(PROOF_DATA, [{ ...d, policy: ZERO }]);
+  const { receiverAuthorizer, verifierId, inputCommitment, entry, adapter, target, verifyGas, output, proof } = d;
+  return encodeAbiParameters(PROOF_DATA, [
+    { receiverAuthorizer, policy: ZERO, verifierId, inputCommitment, entry, adapter, target, verifyGas, output, proof },
+  ]);
 }
 
 export function decodePolicyData(data: Hex) {
@@ -120,14 +126,15 @@ export type Hold = {
   gasUsed?: bigint;
   paymentInfo: PaymentInfo;
   paymentInfoHash: Hex;
-  entry: VerifierEntry;
+  /** The entry, the copies and the gas a capture presents. */
+  presented: Presentation;
 };
 
 /** Sign and place a hold that only a valid proof for these terms can capture. */
 export async function holdWithPolicy(a: HoldArgs): Promise<Hold> {
   if (BigInt(a.receiverAuthorizer) === 0n) throw new Error("the receiver authorizer must not be zero");
   const { operator, policy } = await checkPolicyRoute(a.pub, a.deployment);
-  const entry = await checkedEntry(a.pub, a.deployment, a.verifierId);
+  const presented = await presentation(a.pub, a.deployment, a.verifierId);
   const salt = boundSalt(a.receiverAuthorizer, ZERO, proofSaltNonce(a.verifierId, a.inputCommitment));
   const onChain = await a.pub.readContract({
     address: policy, abi: ABI.policy, functionName: "boundSalt", args: [a.receiverAuthorizer, ZERO, a.verifierId, a.inputCommitment],
@@ -149,7 +156,7 @@ export async function holdWithPolicy(a: HoldArgs): Promise<Hold> {
     from: a.signer.address, to: COLLECTOR, value: a.amount.toString(), validAfter: "0",
     validBefore: String(paymentInfo.preApprovalExpiry), nonce,
   });
-  const held = { paymentInfo, paymentInfoHash, entry };
+  const held = { paymentInfo, paymentInfoHash, presented };
   try {
     const { request } = await a.pub.simulateContract({
       account: a.wallet.account, address: operator, abi: ABI.policyOperator, functionName: "authorize",

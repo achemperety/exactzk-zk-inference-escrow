@@ -22,16 +22,17 @@ import {ERC3009PaymentCollector} from "lib/commerce-payments/src/collectors/ERC3
 ///
 /// Nothing is broadcast. x402's escrow and ERC-3009 collector are built from base/commerce-payments
 /// v1.1.0 and placed at the canonical v1.1 addresses, because x402's own client signs for those. The
-/// token is the test token placed at the testnet USDC address. Accounts are the local node's
-/// published default accounts: 0 sends the server's transactions, 1 pays, 2 is paid.
+/// token is the test token placed at the testnet USDC address. The three accounts are fresh throwaway
+/// addresses the runner draws for each run (x402/run_e2e.sh, clients/e2e/run.sh) and passes in
+/// `X402_SERVER` (sends the server's transactions), `X402_PAYER` (pays, and reclaims an uncaptured
+/// hold) and `X402_PAY_TO` (is paid). Their keys never reach this script. The first two get local ETH
+/// for gas.
 contract X402LocalChain is Script {
     address internal constant ESCROW = 0xf96815976523E00e65Be8f34cA5e64b4f41EB19c;
     address internal constant COLLECTOR = 0x8612dfdc421f80336cd14E8EF9cb1E765dB5ab88;
     address internal constant MULTICALL3 = 0xcA11bde05977b3631167028862bE2a173976CA11;
     address internal constant TOKEN = 0x036CbD53842c5426634e7929541eC2318f3dCF7e;
     address internal constant SOLO = address(0x5010);
-    address internal constant PAYER = 0x70997970C51812dc3A010C7d01b50e0d17dc79C8; // default account 1
-    address internal constant PAY_TO = 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC; // default account 2
     bytes32 internal constant SOLO_VK_HASH = 0x13cff0426abe00c941934bdd6bb7757f2e703fb9f6862bf08a783eeca08b4ff2;
     string internal constant DIR = "x402/.state/";
 
@@ -43,6 +44,9 @@ contract X402LocalChain is Script {
     }
 
     function run() external {
+        address server = vm.envAddress("X402_SERVER");
+        address payer = vm.envAddress("X402_PAYER");
+        address payTo = vm.envAddress("X402_PAY_TO");
         vm.chainId(84532);
         _deployTo("MockERC3009.sol:MockERC3009", "", TOKEN);
         _deployTo("AuthCaptureEscrow.sol:AuthCaptureEscrow", "", ESCROW);
@@ -64,7 +68,9 @@ contract X402LocalChain is Script {
         SoloSettlement settlement = new SoloSettlement(registry);
         AuthCaptureProofOperator operator = new AuthCaptureProofOperator(IAuthCaptureEscrow(ESCROW), registry);
 
-        MockERC3009(TOKEN).mint(PAYER, 100_000_000);
+        MockERC3009(TOKEN).mint(payer, 100_000_000);
+        vm.deal(server, 100 ether); // local ETH, for gas
+        vm.deal(payer, 1 ether);
         MockERC3009(TOKEN).mint(address(settlement), 1); // the deployment seed (docs/deployment-notes.md)
 
         uint256[] memory inst = Fixtures.instances();
@@ -84,7 +90,9 @@ contract X402LocalChain is Script {
         vm.serializeAddress(k, "registry", address(registry));
         vm.serializeAddress(k, "settlement", address(settlement));
         vm.serializeAddress(k, "operator", address(operator));
-        vm.serializeAddress(k, "payTo", PAY_TO);
+        vm.serializeAddress(k, "payTo", payTo);
+        vm.serializeAddress(k, "server", server);
+        vm.serializeAddress(k, "payer", payer);
         vm.serializeBytes32(k, "verifierId", soloId);
         vm.serializeBytes(k, "entry", abi.encode(e));
         vm.serializeAddress(k, "adapter", address(adapter));

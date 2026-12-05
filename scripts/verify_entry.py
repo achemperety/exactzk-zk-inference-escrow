@@ -15,6 +15,9 @@ and then, from the chain (eth_call and eth_getCode only; nothing is signed or se
     keccak256(the verifier's code)            == the entry's targetCodeHash
     the entry's fields                        hash to the verifier id that was asked for
 
+The entry holds code hashes only (ERC-8535): the adapter and verifier whose code is read are the
+copies the deployment record names, and their code must hash to the entry's.
+
 Every input file is first compared with its SHA-256 in provenance/. The pinned settings.json is
 part of the circuit's identity: settings regenerated from the model can order their range checks
 differently and give another verifying key.
@@ -46,13 +49,15 @@ import time
 import urllib.request
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# The current deployment, v3.1. deployments/base-sepolia.json is v3.0: its entries stay valid but carry
-# the known issue in docs/known-issues/2026-11-out-of-gas-as-invalid.md.
-DEFAULT_DEPLOYMENT = os.path.join(REPO, "deployments", "base-sepolia-v3.1.json")
+# The current deployment, v3.2 (ERC-8535, entries of code hashes only). The v3.1 and v3.0 records
+# (base-sepolia-v3.1.json, base-sepolia.json) registered entries of another shape, which this does not read.
+DEFAULT_DEPLOYMENT = os.path.join(REPO, "deployments", "base-sepolia-v3.2.json")
 
 CIRCUITS = {
-    "solo": {"dir": "circuits/spike-mlp/run_t3_k5_nonces", "model": "model.onnx", "sol": "Halo2Verifier.sol", "lanes": 1},
-    "k8": {"dir": "circuits/spike-mlp/run_mnist_mw_k8", "model": "model_k8.onnx", "sol": "Halo2Verifier_k8.sol", "lanes": 8},
+    "solo": {"dir": "circuits/spike-mlp/run_t3_k5_nonces", "model": "model.onnx", "sol": "Halo2Verifier.sol", "lanes": 1,
+             "copy": "soloVerifier"},
+    "k8": {"dir": "circuits/spike-mlp/run_mnist_mw_k8", "model": "model_k8.onnx", "sol": "Halo2Verifier_k8.sol", "lanes": 8,
+           "copy": "k8Verifier"},
 }
 OUTPUT_SIZE = 320  # ten outputs per lane, one 32-byte word each
 PROOF_SYSTEM_TAG = b"halo2-kzg-bn254/ezkl"  # Halo2EzklAdapter.PROOF_SYSTEM is its keccak256
@@ -155,8 +160,7 @@ def split_trailer(code: bytes):
 
 # ── ABI helpers for the registry ────────────────────────────────────────────────────────────────
 
-ENTRY_FIELDS = ("adapter", "lanes", "outputSize", "verifyGas", "target",
-                "adapterCodeHash", "targetCodeHash", "vkHash", "emptyLane")
+ENTRY_FIELDS = ("lanes", "outputSize", "minVerifyGas", "adapterCodeHash", "targetCodeHash", "vkHash", "emptyLane")
 
 
 def selector(sig: str) -> bytes:
@@ -164,22 +168,22 @@ def selector(sig: str) -> bytes:
 
 
 def decode_entry(raw: bytes) -> dict:
-    """VerifierEntry is a static struct, so entry() returns its nine words inline."""
-    if len(raw) != 9 * 32:
-        raise ValueError(f"entry() returned {len(raw)} bytes, expected 288")
-    w = [raw[32 * i:32 * i + 32] for i in range(9)]
+    """VerifierEntry is a static struct, so entry() returns its seven words inline."""
+    if len(raw) != 7 * 32:
+        raise ValueError(f"entry() returned {len(raw)} bytes, expected 224")
+    w = [raw[32 * i:32 * i + 32] for i in range(7)]
     return {
-        "adapter": hx(w[0][12:]), "lanes": int.from_bytes(w[1], "big"), "outputSize": int.from_bytes(w[2], "big"),
-        "verifyGas": int.from_bytes(w[3], "big"), "target": hx(w[4][12:]), "adapterCodeHash": hx(w[5]),
-        "targetCodeHash": hx(w[6]), "vkHash": hx(w[7]), "emptyLane": hx(w[8]),
+        "lanes": int.from_bytes(w[0], "big"), "outputSize": int.from_bytes(w[1], "big"),
+        "minVerifyGas": int.from_bytes(w[2], "big"), "adapterCodeHash": hx(w[3]), "targetCodeHash": hx(w[4]),
+        "vkHash": hx(w[5]), "emptyLane": hx(w[6]),
     }
 
 
 def compute_id(proof_system: bytes, e: dict) -> bytes:
-    """VerifierRegistry.computeId: every field but the two addresses."""
+    """VerifierRegistry.computeId: the proof system and every field of the entry."""
     words = [proof_system, bytes.fromhex(e["vkHash"][2:]), bytes.fromhex(e["targetCodeHash"][2:]),
              bytes.fromhex(e["adapterCodeHash"][2:]), e["lanes"].to_bytes(32, "big"),
-             e["outputSize"].to_bytes(32, "big"), e["verifyGas"].to_bytes(32, "big"), bytes.fromhex(e["emptyLane"][2:])]
+             e["outputSize"].to_bytes(32, "big"), e["minVerifyGas"].to_bytes(32, "big"), bytes.fromhex(e["emptyLane"][2:])]
     return keccak256(b"".join(words))
 
 
@@ -219,17 +223,18 @@ class Chain:
         return bytes.fromhex(self.rpc("eth_getCode", [addr, self.block])[2:])
 
 
-def read_entry(chain, registry, verifier_id: bytes) -> dict:
-    """Everything the comparison needs from the chain, as raw values."""
+def read_entry(chain, registry, verifier_id: bytes, adapter, target) -> dict:
+    """Everything the comparison needs from the chain, as raw values. `adapter` and `target` are the
+    copies of the entry's code that the deployment record names."""
     raw = chain.call(registry, selector("entry(bytes32)") + verifier_id)
-    e = decode_entry(raw)
-    view = {"entry": e, "entryRaw": raw,
+    view = {"entry": decode_entry(raw), "entryRaw": raw,
+            "exists": int.from_bytes(chain.call(registry, selector("exists(bytes32)") + verifier_id), "big") == 1,
             "entryHash": chain.call(registry, selector("entryHash(bytes32)") + verifier_id),
             "registryCode": chain.code(registry)}
-    if int(e["adapter"], 16):
-        view["targetCode"] = chain.code(e["target"])
-        view["adapterCode"] = chain.code(e["adapter"])
-        view["proofSystem"] = chain.call(e["adapter"], selector("proofSystem()"))
+    if view["exists"]:
+        view["targetCode"] = chain.code(target)
+        view["adapterCode"] = chain.code(adapter)
+        view["proofSystem"] = chain.call(adapter, selector("proofSystem()"))
     return view
 
 
@@ -245,7 +250,7 @@ def compare(verifier_id: bytes, view: dict, vk: bytes, runtime: bytes, lanes: in
 
     e = view["entry"]
     row("registry has code", len(view["registryCode"]) > 0)
-    registered = int.from_bytes(view["entryHash"], "big") != 0 and int(e["adapter"], 16) != 0
+    registered = view["exists"] and int.from_bytes(view["entryHash"], "big") != 0
     row("entry is registered", registered, hx(verifier_id))
     if not registered:
         return rows
@@ -256,10 +261,10 @@ def compare(verifier_id: bytes, view: dict, vk: bytes, runtime: bytes, lanes: in
     row("adapter reports the EZKL proof system", view["proofSystem"] == keccak256(PROOF_SYSTEM_TAG), hx(view["proofSystem"]))
     row("verifier id = computeId(proof system, entry)", compute_id(view["proofSystem"], e) == verifier_id,
         hx(compute_id(view["proofSystem"], e)))
-    row("adapter's code hash = entry.adapterCodeHash", hx(keccak256(view["adapterCode"])) == e["adapterCodeHash"],
+    row("adapter copy's code hash = entry.adapterCodeHash", hx(keccak256(view["adapterCode"])) == e["adapterCodeHash"],
         e["adapterCodeHash"])
     target = view["targetCode"]
-    row("verifier's code hash = entry.targetCodeHash", hx(keccak256(target)) == e["targetCodeHash"], e["targetCodeHash"])
+    row("verifier copy's code hash = entry.targetCodeHash", hx(keccak256(target)) == e["targetCodeHash"], e["targetCodeHash"])
     row("verifier is not a delegated account (EIP-7702)", target[:3] != b"\xef\x01\x00")
     vk_hash = hx(keccak256(vk))
     row("keccak256(regenerated verifying key) = entry.vkHash", vk_hash == e["vkHash"], vk_hash)
@@ -371,7 +376,7 @@ def main():
     p.add_argument("--from-vk", action="store_true", help="start from the pinned vk.key; no key setup")
     p.add_argument("--rpc", default="https://sepolia.base.org")
     p.add_argument("--deployment", default=DEFAULT_DEPLOYMENT,
-                   help="default: deployments/base-sepolia-v3.1.json; base-sepolia.json is v3.0")
+                   help="default: deployments/base-sepolia-v3.2.json (entries of code hashes only)")
     p.add_argument("--verifier-id", help="default: the deployment file's id for this circuit")
     p.add_argument("--settings", help="another settings.json, to see a mismatch (default: the pinned one)")
     p.add_argument("--solc", help=f"a solc {SOLC_VERSION} binary (default: download the release build)")
@@ -395,6 +400,7 @@ def main():
     with open(args.deployment) as f:
         dep = json.load(f)
     registry = dep["contracts"]["VerifierRegistry"]
+    adapter, target = dep["contracts"]["Halo2EzklAdapterV4"], dep["contracts"][c["copy"]]
     verifier_id = bytes.fromhex((args.verifier_id or dep["verifierIds"][args.circuit])[2:])
 
     workdir = tempfile.mkdtemp(prefix="verify-entry-")
@@ -416,7 +422,7 @@ def main():
         chain_id = chain.chain_id()
         block = chain.pin_block()
         rows.append(("chain id", chain_id == EXPECTED_CHAIN_ID, str(chain_id)))
-        view = read_entry(chain, registry, verifier_id)
+        view = read_entry(chain, registry, verifier_id, adapter, target)
         timings["chain reads"] = time.time() - t
         rows += compare(verifier_id, view, vk, runtime, c["lanes"])
     finally:

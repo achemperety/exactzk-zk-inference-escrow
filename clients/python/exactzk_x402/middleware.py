@@ -16,6 +16,11 @@ Offers, for the verifier this server proves with:
   * "auth-capture" (x402's scheme, `AuthCaptureProofOperator` as a custom operator), once the request
     names its input commitment: `authorize` holds the payment, `captureWithProof` takes it.
 
+With every proof the middleware presents the registered entry (ERC-8535: code hashes only), live copies of
+its code and the gas for the check. The copies are the deployment record's adapter (`Halo2EzklAdapterV4`)
+and whichever of its verifiers runs the entry's code; the gas is the entry's `minVerifyGas`. Both are
+checked against the entry when the middleware starts.
+
 `prove(body)` returns `(input_commitment, output, proof)` as bytes. The commitment must be the one
 the payer signed for; the middleware never settles a proof of anything else. A proof that fails and a
 verifier that cannot be run become distinct `errorReason` values (docs/spec-notes.md, rule 2). Every
@@ -81,6 +86,23 @@ def bound_salt(receiver_authorizer, salt_nonce):
     return int.from_bytes(keccak(words), "big")
 
 
+def present(w3, contracts, entry):
+    """Live copies of an entry's code from a deployment record: its adapter, and whichever of its verifiers
+    runs the entry's verifier code (zero if the entry has none). Each copy's code hash is checked."""
+    adapter = contracts.get("Halo2EzklAdapterV4")
+    if not adapter:
+        raise ValueError("the deployment record names no copy of the adapter (Halo2EzklAdapterV4)")
+    adapter = to_checksum_address(adapter)
+    if keccak(bytes(w3.eth.get_code(adapter))) != bytes(entry[3]):
+        raise ValueError("the adapter's code is not the registered code")
+    if bytes(entry[4]) == bytes(32):
+        return adapter, ZERO
+    for name in ("soloVerifier", "k8Verifier"):
+        if contracts.get(name) and keccak(bytes(w3.eth.get_code(to_checksum_address(contracts[name])))) == bytes(entry[4]):
+            return adapter, to_checksum_address(contracts[name])
+    raise ValueError("no verifier of the deployment record runs the registered code")
+
+
 class Refused(Exception):
     """A payment this server will not take; the argument is the errorReason."""
 
@@ -98,10 +120,12 @@ class ProofGatedMiddleware:
         self.settlement = w3.eth.contract(address=to_checksum_address(c["SoloSettlement"]), abi=SETTLEMENT_ABI)
         self.operator = w3.eth.contract(address=to_checksum_address(c["AuthCaptureProofOperator"]), abi=OPERATOR_ABI)
         registry = w3.eth.contract(address=to_checksum_address(c["VerifierRegistry"]), abi=REGISTRY_ABI)
-        e = registry.functions.entry(self.verifier_id).call()
-        if int(e[0], 16) == 0:
+        if not registry.functions.exists(self.verifier_id).call():
             raise ValueError("verifier is not registered")
-        self.entry = tuple(e)
+        # (lanes, outputSize, minVerifyGas, adapterCodeHash, targetCodeHash, vkHash, emptyLane)
+        self.entry = tuple(registry.functions.entry(self.verifier_id).call())
+        self.adapter, self.target = present(w3, c, self.entry)
+        self.verify_gas = self.entry[2]
         if token_domain is None:  # the token's ERC-712 domain, read from the token unless given
             token = w3.eth.contract(address=to_checksum_address(USDC), abi=TOKEN_ABI)
             token_domain = {"name": token.functions.name().call(), "version": token.functions.version().call()}
@@ -112,6 +136,10 @@ class ProofGatedMiddleware:
     def entry_for(self, body):
         """The verifier entry presented with the proof; a test server may override it."""
         return self.entry
+
+    def presented(self, body):
+        """The entry, the copies of its code and the gas, as the contracts take them after the terms."""
+        return (self.entry_for(body), self.adapter, self.target, self.verify_gas)
 
     def accepts(self, commitment_hex=None):
         now = int(time.time())
@@ -236,12 +264,12 @@ class ProofGatedMiddleware:
         sig, valid_before, payer = hexb(p["signature"]), int(auth["validBefore"]), t["payer"]
         if flow == "authorization":  # check, prove, then pay against the proof in one transaction
             output, proof = self.proven(body, terms[5])
-            tx = self.send(self.settlement.functions.settle(terms, self.entry_for(body), valid_before, sig, output, proof))
+            tx = self.send(self.settlement.functions.settle(terms, *self.presented(body), valid_before, sig, output, proof))
             return self.settled(True, tx, payer, output=output)
         opened = self.send(self.settlement.functions.open(terms, valid_before, sig))  # lock before proving
         try:
             output, proof = self.proven(body, terms[5])
-            tx = self.send(self.settlement.functions.release(terms, self.entry_for(body), output, proof))
+            tx = self.send(self.settlement.functions.release(terms, *self.presented(body), output, proof))
         except Refused as r:
             return self.settled(False, "", payer, str(r), {"open": opened, "refundAfter": int(t["proveBy"])})
         return self.settled(True, tx, payer, extra={"open": opened}, output=output)
@@ -270,7 +298,7 @@ class ProofGatedMiddleware:
              "refundExpiry", "minFeeBps", "maxFeeBps", "feeReceiver", "salt"], [str(v) for v in info]))}
         try:
             output, proof = self.proven(body, commitment)
-            tx = self.send(self.operator.functions.captureWithProof(info, (self.verifier_id, commitment, salt_nonce), self.entry_for(body), output, proof))
+            tx = self.send(self.operator.functions.captureWithProof(info, (self.verifier_id, commitment, salt_nonce), *self.presented(body), output, proof))
         except Refused as r:
             return self.settled(False, "", auth.get("from"), str(r), {**extra, "reclaimFrom": int(ex["captureDeadline"])})
         return self.settled(True, tx, auth.get("from"), extra=extra, output=output)
