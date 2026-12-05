@@ -2,9 +2,9 @@
 
 Every gas figure of version 3, next to the previous version's figure for the same job where one exists. Re-run on the final code on 2026-11-24. Method, breakdowns and the tests behind each row are in the folders under `measurements/`. The testnet rows are receipts from Base Sepolia, each with its transaction hash in `measurements/2026-11-24-testnet/`.
 
-## Version 3.2 (not deployed)
+## Version 3.2 (`v3.2.0-testnet`)
 
-Version 3.2 follows ERC-8535 as of pull request 2297 at `3400678a`. Registry entries hold code hashes only. Whoever presents a proof names live copies of the adapter and the verifier, and the gas for the adapter, at least the entry's `minVerifyGas`. The check passes the entry's `vkHash` to the adapter. The adapter is `Halo2EzklAdapterV4`, the ERC's reference adapter. Measured locally on 2026-12-05, with the method below, against `main` at `ac6007e` (v3.1's contracts) under the same tests. The figures are EVM gas, with a test token, every account cold, steady unless the row says otherwise. Not yet measured on the testnet.
+Version 3.2 follows ERC-8535 as of pull request 2297 at `3400678a`. It was deployed on Base Sepolia on 2026-12-05 (`deployments/base-sepolia-v3.2.json`, [docs/deployment-notes.md](docs/deployment-notes.md)); the figures below are local. Registry entries hold code hashes only. Whoever presents a proof names live copies of the adapter and the verifier, and the gas for the adapter, at least the entry's `minVerifyGas`. The check passes the entry's `vkHash` to the adapter. The adapter is `Halo2EzklAdapterV4`, the ERC's reference adapter. Measured locally on 2026-12-05, with the method below, against `main` at `ac6007e` (v3.1's contracts) under the same tests. The figures are EVM gas, with a test token, every account cold, steady unless the row says otherwise. Not yet measured on the testnet.
 
 What moves the figures:
 

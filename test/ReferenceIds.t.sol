@@ -24,6 +24,15 @@ contract ReferenceIdsTest is ProofCoreBase {
         assertEq(registry.computeId(EZKL, k8Entry), K8_ID_V4, "computeId, K=8");
     }
 
+    function test_the_v3_2_deployment_registered_the_reference_entries() public view {
+        string memory v32 = vm.readFile("deployments/base-sepolia-v3.2.json");
+        assertEq(vm.parseJsonBytes32(v32, ".verifierIds.solo"), SOLO_ID_V4, "v3.2 solo");
+        assertEq(vm.parseJsonBytes32(v32, ".verifierIds.k8"), K8_ID_V4, "v3.2 K=8");
+        assertEq(vm.parseJsonBytes32(v32, ".entries.solo.adapterCodeHash"), address(adapterV4).codehash, "v3.2 adapter");
+        assertEq(vm.parseJsonUint(v32, ".entries.solo.minVerifyGas"), soloEntry.minVerifyGas, "v3.2 solo floor");
+        assertEq(vm.parseJsonUint(v32, ".entries.k8.minVerifyGas"), k8Entry.minVerifyGas, "v3.2 K=8 floor");
+    }
+
     function test_the_ids_deployed_before_v3_2_are_unchanged() public view {
         string memory v30 = vm.readFile("deployments/base-sepolia.json");
         string memory v31 = vm.readFile("deployments/base-sepolia-v3.1.json");

@@ -89,6 +89,8 @@ hash 0x660e857f27694c13851bfd3b8558b8a8e7e76d5fc48b3b31f60f8fa3f086c1e1  # Verif
 hash 0x81e1e6281df75ff6da92568a8f6448aa11150fed22cbf5396465a764cc83c286  # VerifierRegistry id of the v3.1 K=8 entry (Halo2EzklAdapterV2, 712,000), computed by the tests
 hash 0x40936d83e9f1a91879f4a738b1c0aceb68560c1a530bb28c2e2e17acedc00384  # ERC-8535's reference solo id at 3400678a (Halo2EzklAdapterV4, 645,000), computed by the tests and registered by the v3.2 deployment script
 hash 0xcbd9f7020d1ba5defffb6c80530dd5e7d2e17d72f12c69259ced773d9926683a  # ERC-8535's reference K=8 id at 3400678a (Halo2EzklAdapterV4, 712,000), computed by the tests and registered by the v3.2 deployment script
+hash 0x913833d154a5fa3268c58c66af8adcbde8ed85cb52892657e848012f0f2796f0  # runtime code hash of src/Halo2EzklAdapterV4.sol as compiled here, equal to the ERC's asset build at 3400678a: both v3.2 entries' adapterCodeHash
+hash 0x0000000000000000000000000000000000000000000000000000000000000000  # the zero word: an entry's emptyLane when the circuit has no empty-lane value
 hash 0x2b8e2b3726c48d66da7275424b8db3a590c21ff19d52e3783e3e051ea3600460  # EXPERIMENTAL Groth16 prototype: Poseidon2 commitment of the published solo input (measurements/experimental/groth16)
 hash 0xddb7fff5097d85fa757f4e918297f832e3a24280444f6818ded34ba01fb855d6  # EXPERIMENTAL Groth16 prototype: keccak256 of its verifying-key file (the same)
 hash 0xa3490d874b6e2fee46b3d20d3355d71980e8fed85b8860c6cabffc2d46d63518  # keccak256 of the K=16 circuit's vk.key (measurements/2026-11-24-k16)
@@ -227,3 +229,18 @@ hash 0x5a38a23f5d99aa4062a0e76a709e9bfb4d4eab42327ec5178ceebe2d6ca336e0  # Base 
 hash 0xb922367ac1260e6c7609af31e969664ec5c9490dd63ec33b89d56ef09765cff9  # Base Sepolia transaction, ERC-8183 test job: claimRefund (job 1)
 hash 8f2f07c44b34908d4b816c80e6e02989b83747a9c30c3758e7cd115386bd32a9  # SHA-256 of ERCS/erc-8505.md at ethereum/ERCs PR #2185, commit 9f49fb9, the text the test vector was checked against
 kw sepolia docs/test-vectors/*  # the test vectors name the testnet their logs come from; no endpoint
+
+# ── Testnet transactions: the v3.2 deployment (deployments/base-sepolia-v3.2.json) ──
+hash 0x5e23a95ed9a74cafcc46d405d647425670f7a5cf64cb49d8c791fa558cfca8c5  # Base Sepolia transaction, v3.2 deployment: VerifierRegistry
+hash 0xeb54f6d26ca316f9ccd6f4f59007499aa0c0d5191f86c26811f188b30b93025f  # Base Sepolia transaction, v3.2 deployment: Halo2EzklAdapterV4
+hash 0x8e4c3b0dc8dc89c7ea0d1d6d16b9196055c06a9f7ab5be25952395409287ac68  # Base Sepolia transaction, v3.2 deployment: solo verifier (pinned runtime)
+hash 0x3ddd63c4ae24cff68860dc1c7a4e510969b0a92e2d1aed6b14d89bb02803232f  # Base Sepolia transaction, v3.2 deployment: K=8 verifier (pinned runtime)
+hash 0x0744fb706b132178aaee3c2ab345641b96713ed8f4fec591f5a02eca28a9ffde  # Base Sepolia transaction, v3.2 deployment: register solo, minVerifyGas 645,000
+hash 0xe589c907696f73f4757058951323f94ea266acdd31a63a2c4aed70d59c4204e3  # Base Sepolia transaction, v3.2 deployment: register K=8, minVerifyGas 712,000
+hash 0x7c2046a8a0d23f39bbad3e0c589cbcab2f953da7a171507b928d4e190bc9e049  # Base Sepolia transaction, v3.2 deployment: SoloSettlement
+hash 0xb9b4de3b63cd2833c87dac9364b72f3877ab5c713c8450bea016d7603bee8731  # Base Sepolia transaction, v3.2 deployment: ChannelSettlement
+hash 0x46fda689656a9023ae2504c032f444e221410c7b20b9ad833680e2abcdef58f8  # Base Sepolia transaction, v3.2 deployment: seed SoloSettlement, 1 unit of USDC
+hash 0xb5af0c9a67c9c37849eb90ccbb77e2db392048b6894af805d303194953413d3b  # Base Sepolia transaction, v3.2 deployment: seed ChannelSettlement, 1 unit of USDC
+hash 0xcfa20c70c1de5c1b899db6dc3066154d9148039e690533bfb41bbfb81f470e74  # Base Sepolia transaction, v3.2 deployment: ProofEvaluator8183
+hash 0xc0e017a544b09a43f17b83dd2101637052a2fc1e1b268ae4060acb5618ea5f02  # Base Sepolia transaction, v3.2 deployment: ProofValidator8004
+hash 0x71fbb3d3d20348256ccd0317f02bd9756d2760f1d0aabc243735fa30b2cb6cf5  # Base Sepolia transaction, v3.2 deployment: AuthCaptureProofOperator
