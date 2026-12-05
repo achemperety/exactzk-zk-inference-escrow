@@ -136,6 +136,20 @@ hash 0x3bd7d6f85607144817cd447a753ab3f5283bcc9ab0c8f5f765dd8b172d886729  # Base 
 hash 0x08f3ca6395e11052a2e24cc74b8b338f0abc717a9c9ef5e1062ac3bcc79f0e95  # Base Sepolia transaction, v3.1: settleBatch, first
 hash 0x7d190953625a188e2f720c07e705172e46c44002ccae59f0835390ebfb1f1984  # Base Sepolia transaction, v3.1: settleBatch, steady
 
+# ── SP1 adapter (adapters/sp1/README.md): published constants of succinctlabs/sp1-contracts ──
+addr 0xa27a057cab1a4798c6242f6ee5b2416b7cd45e5d  # sp1-contracts v4.0.0-rc.3 SP1VerifierGroth16 on Ethereum mainnet (contracts/deployments/1.json)
+addr 0xe00a3cbfc45241b33c0a44c78e26168cbc55ec63  # sp1-contracts v4.0.0-rc.3 SP1VerifierPlonk on Ethereum mainnet (contracts/deployments/1.json)
+addr 0x99a74a05a0fabeb217c1a329b0dac59a1fa52508  # sp1-contracts v6.0.0 SP1VerifierGroth16 on Ethereum mainnet (contracts/deployments/1.json)
+addr 0x8a0fd5e825d14368d90fe68f31fceae3e17afc5c  # sp1-contracts v6.0.0 SP1VerifierPlonk on Ethereum mainnet (contracts/deployments/1.json)
+hash 0x00562c19b1948ce8f360ee32da6b8e18b504b7d197d522085d3e74c072e0ff7d  # program key in sp1-contracts' v4 verifier tests at d3629729 (adapters/sp1/vendor)
+hash 0x004a55ed3c7a07d0233a027278a8b7ff8681ffbd5d1ec4795c18966f6e693090  # program key in sp1-contracts' v6 verifier tests at d3629729 (adapters/sp1/vendor)
+hash 0x11b6a09d63d255ad425ee3a7f6211d5ec63fbde9805b40551c3136275b6f4eb4  # VERIFIER_HASH() of sp1-contracts v4.0.0-rc.3 Groth16
+hash 0x1b34fe11a637737f0c75c88241669dcf9ca3c03713659265b8241f398a2d286d  # VERIFIER_HASH() of sp1-contracts v4.0.0-rc.3 Plonk
+hash 0x0e78f4db7a6771a3a6a7d9c3b0de6fe73d58781368967a7fe84d87aefffec896  # VERIFIER_HASH() of sp1-contracts v6.0.0 Groth16
+hash 0xbb1a6f2930e94bfe8b35e794faf43133214534a17d2ad8e51358cad437b3c317  # VERIFIER_HASH() of sp1-contracts v6.0.0 Plonk
+hash 0x008cd56e10c2fe24795cff1e1d1f40d3a324528d315674da45d26afb376e8670  # VK_ROOT() of both sp1-contracts v6.0.0 verifiers
+hash 0x5eb6a7bbac8f237f99f2d5990db4f94188d5315c5ab1811193c27a11b662706b  # runtime code hash of adapters/sp1/src/SP1Adapter.sol as compiled there (test_entries)
+
 # ── Keywords ────────────────────────────────────────────────────────────────
 kw private_key circuits/spike-mlp/*.py  # variable and argument name; the value is Anvil default key 0
 kw private_key measurements/*/*.py      # argument name; the value is an Anvil default key
