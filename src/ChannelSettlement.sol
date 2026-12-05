@@ -146,7 +146,8 @@ contract ChannelSettlement {
     /// @notice The verifier ran and did not accept, or the commitments or outputs do not fit the entry.
     error ProofInvalid();
     /// @notice The batch names an unknown verifier, the supplied entry is not its registered entry,
-    /// or the adapter or verifier no longer has the registered code.
+    /// `adapter` or `target` does not have the registered code, or the check ran without a definite
+    /// answer (for example out of gas).
     error VerifierUnavailable(bytes32 verifierId);
     /// @notice `setIndex` is outside `verifierSet`.
     error VerifierNotInSet();
@@ -219,6 +220,12 @@ contract ChannelSettlement {
     /// @notice Settle up to `e.lanes` vouchers with one proof. Anyone may submit; what settles
     /// accrues to the provider of `channels[0]`.
     /// @param e The registered entry of `verifierSet[setIndex]`, checked against the registry's hash.
+    /// @param adapter A live copy of the entry's adapter, chosen by the presenter. Not signed by any
+    /// payer: a voucher binds the verifier set, not copies of its code.
+    /// @param target A live copy of the entry's verifier, or `address(0)` if the entry has none.
+    /// @param verifyGas Gas handed to the adapter; at least `e.minVerifyGas`. Reverts with
+    /// `ProofCheck.GasBelowMinimum` below that, and with `ProofCheck.InsufficientGasForVerifier` if
+    /// the transaction cannot spare it.
     /// @param verifierSet The ids whose hash every channel in the batch signed as its verifier set.
     /// @param channels Configs of the channels the frames name, by index. `channels[0]` sets the
     /// batch's provider and asset; a lane whose channel has another is skipped.
@@ -232,6 +239,9 @@ contract ChannelSettlement {
     /// Otherwise every lane's result is in `BatchSettled`.
     function settleBatch(
         VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
         bytes32[] calldata verifierSet,
         uint256 setIndex,
         ChannelConfig[] calldata channels,
@@ -242,7 +252,8 @@ contract ChannelSettlement {
     ) external {
         if (setIndex >= verifierSet.length) revert VerifierNotInSet();
         bytes32 verifierId = verifierSet[setIndex];
-        ProofStatus status = ProofCheck.check(registry, verifierId, e, commitments, outputs, proof);
+        ProofStatus status =
+            ProofCheck.check(registry, verifierId, e, adapter, target, verifyGas, commitments, outputs, proof);
         if (status != ProofStatus.Valid) {
             if (status == ProofStatus.Unverifiable) revert VerifierUnavailable(verifierId);
             revert ProofInvalid();

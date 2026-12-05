@@ -10,11 +10,13 @@ import {ProofCheck, ProofStatus} from "../../../src/ProofCheck.sol";
 /// @notice The proof policy of the `auth-capture` profile with hash-only `policyData`: the proof is
 /// checked once, in a transaction of its own, and the policy hook reads the recorded result by hash.
 ///
-/// - `recordCheck(verifierId, inputCommitment, output, proof)`, open to anyone, runs the proof check
-///   and stores `Valid` or `Invalid` under `recordKey(verifierId, inputCommitment, keccak256(abi.encode(
+/// - `recordCheck(verifierId, adapter, target, verifyGas, inputCommitment, output, proof)`, open to
+///   anyone, runs the proof check with the copies and the gas its caller names, and stores `Valid` or `Invalid` under `recordKey(verifierId, inputCommitment, keccak256(abi.encode(
 ///   output, proof)))`. A check that cannot run (`Unverifiable`) stores nothing, so the same proof can
 ///   be presented again once it can be checked. A stored result never changes: the check is
-///   deterministic for a registered entry, whose code cannot change.
+///   deterministic for a registered entry, whose code cannot change. The copies and the gas are not
+///   in the key: no choice of them turns one definite answer into the other, and a poor choice
+///   reverts or gives `Unverifiable`, which is not stored.
 /// - The hooks take `policyData = abi.encode(HashData)`: the salt's two addresses, the terms and the
 ///   hash of the output and proof. Terms that do not open the payment's salt are `Denied`; no record
 ///   is `VerifierUnavailable`, never `ProofInvalid`; a recorded `Invalid` is `ProofInvalid`; a recorded
@@ -62,17 +64,29 @@ contract RecordedProofPolicy is ICapturePolicyStatus {
 
     /// @notice Check a proof and record whether it is valid. Anyone may call this. A check that cannot
     /// run records nothing and returns `Unverifiable`.
-    function recordCheck(bytes32 verifierId, bytes32 inputCommitment, bytes calldata output, bytes calldata proof)
-        external
-        returns (ProofStatus)
-    {
+    /// @param adapter A live copy of the entry's adapter.
+    /// @param target A live copy of the entry's verifier, or `address(0)` if the entry has none.
+    /// @param verifyGas Gas handed to the adapter; at least the entry's `minVerifyGas`. Reverts with
+    /// `ProofCheck.GasBelowMinimum` below that, and with `ProofCheck.InsufficientGasForVerifier` if the
+    /// transaction cannot spare it; neither records anything.
+    function recordCheck(
+        bytes32 verifierId,
+        address adapter,
+        address target,
+        uint256 verifyGas,
+        bytes32 inputCommitment,
+        bytes calldata output,
+        bytes calldata proof
+    ) external returns (ProofStatus) {
         bytes32 key = recordKey(verifierId, inputCommitment, keccak256(abi.encode(output, proof)));
         uint8 r = recorded[key];
         if (r == VALID) return ProofStatus.Valid;
         if (r == INVALID) return ProofStatus.Invalid;
         VerifierEntry memory e = registry.entry(verifierId);
-        if (e.adapter == address(0)) return ProofStatus.Unverifiable;
-        ProofStatus s = ProofCheck.checkOneInMemory(registry, verifierId, e, inputCommitment, output, proof);
+        if (e.adapterCodeHash == bytes32(0)) return ProofStatus.Unverifiable;
+        ProofStatus s = ProofCheck.checkOneInMemory(
+            registry, verifierId, e, adapter, target, verifyGas, inputCommitment, output, proof
+        );
         if (s == ProofStatus.Unverifiable) return s;
         bool valid = s == ProofStatus.Valid;
         recorded[key] = valid ? VALID : INVALID;

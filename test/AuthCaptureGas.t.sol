@@ -37,7 +37,7 @@ abstract contract AuthCaptureGasBase is AuthCaptureBase, GasMeter {
             AuthCaptureProofOperator.Terms memory t0 = _terms(1);
             IAuthCaptureEscrow.PaymentInfo memory p0 = _payment(t0);
             _authorize(p0);
-            op.captureWithProof(p0, t0, soloEntry, output, proof);
+            op.captureWithProof(p0, t0, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof);
             _authorize(_payment(_terms(2))); // another hold stays in the store
         }
         toAuthorize = _payment(_terms(10));
@@ -61,7 +61,7 @@ abstract contract AuthCaptureGasBase is AuthCaptureBase, GasMeter {
             TOKEN,
             tokenImpl,
             address(registry),
-            address(adapter),
+            address(adapterV4),
             SOLO,
             payer,
             receiver,
@@ -76,13 +76,28 @@ abstract contract AuthCaptureGasBase is AuthCaptureBase, GasMeter {
     }
 
     function _captureTx() internal returns (TxGas memory) {
-        bytes memory data = abi.encodeCall(op.captureWithProof, (toCapture, _terms(11), soloEntry, output, proof));
+        bytes memory data = abi.encodeCall(
+            op.captureWithProof,
+            (toCapture, _terms(11), soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof)
+        );
         return _measure(relayer, address(op), data, _cold());
     }
 
     function _chargeTx() internal returns (TxGas memory) {
         bytes memory data = abi.encodeCall(
-            op.chargeWithProof, (toCharge, COLLECTOR, toChargeSig, _terms(12), soloEntry, output, proof)
+            op.chargeWithProof,
+            (
+                toCharge,
+                COLLECTOR,
+                toChargeSig,
+                _terms(12),
+                soloEntry,
+                address(adapterV4),
+                SOLO,
+                SOLO_VERIFY_GAS_V2,
+                output,
+                proof
+            )
         );
         return _measure(relayer, address(op), data, _cold());
     }
@@ -99,21 +114,21 @@ contract AuthCaptureGasSteadyTest is AuthCaptureGasBase {
         _log("authorize through the operator, steady", g);
         (uint120 held,) = _held(toAuthorize);
         assertEq(held, AMOUNT, "the measured call placed the hold");
-        assertLe(g.total, 126_700, "pin: measured 126,385");
+        assertLe(g.total, 126_600, "pin: measured 126,355");
     }
 
     function test_gas_capture_with_proof_steady() public {
         TxGas memory g = _captureTx();
         _log("captureWithProof, steady", g);
         assertEq(token.balanceOf(receiver), receiverBefore + AMOUNT, "the measured call paid");
-        assertLe(g.total, 736_100, "pin: measured 735,804");
+        assertLe(g.total, 736_500, "pin: measured 736,251");
     }
 
     function test_gas_charge_with_proof_steady() public {
         TxGas memory g = _chargeTx();
         _log("chargeWithProof, steady", g);
         assertEq(token.balanceOf(receiver), receiverBefore + AMOUNT, "the measured call paid");
-        assertLe(g.total, 812_700, "pin: measured 812,420");
+        assertLe(g.total, 813_200, "pin: measured 812,965");
     }
 }
 
@@ -129,7 +144,7 @@ contract AuthCaptureGasFirstHoldTest is AuthCaptureGasBase {
         _log("authorize through the operator, the store's first hold", g);
         (uint120 held,) = _held(toAuthorize);
         assertEq(held, AMOUNT, "the measured call placed the hold");
-        assertLe(g.total, 143_800, "pin: measured 143,485");
+        assertLe(g.total, 143_700, "pin: measured 143,455");
     }
 }
 
@@ -145,7 +160,7 @@ contract AuthCaptureGasFirstPayoutTest is AuthCaptureGasBase {
         TxGas memory g = _captureTx();
         _log("captureWithProof, first payout (token store deployed, receiver's first payment)", g);
         assertEq(token.balanceOf(receiver), receiverBefore + AMOUNT, "the measured call paid");
-        assertLe(g.total, 791_100, "pin: measured 790,770");
+        assertLe(g.total, 791_500, "pin: measured 791,217");
     }
 }
 

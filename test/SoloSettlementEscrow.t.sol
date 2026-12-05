@@ -49,7 +49,7 @@ contract SoloSettlementEscrowTest is SoloSettlementBase {
         _open(t);
         bytes memory changed = _changedOutput(4);
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.release(t, soloEntry, changed, proof);
+        settlement.release(t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, changed, proof);
     }
 
     function test_v1_04_changed_proof_is_proof_invalid() public {
@@ -57,7 +57,7 @@ contract SoloSettlementEscrowTest is SoloSettlementBase {
         _open(t);
         bytes memory changed = _changedProof();
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.release(t, soloEntry, output, changed);
+        settlement.release(t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, changed);
     }
 
     function test_v1_05_anyone_refunds_the_payer_after_prove_by() public {
@@ -138,9 +138,11 @@ contract SoloSettlementEscrowTest is SoloSettlementBase {
         Terms memory t = _terms("v1-12");
         _open(t);
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.release(t, soloEntry, new bytes(288), proof);
+        settlement.release(t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, new bytes(288), proof);
         vm.expectRevert(SoloSettlement.ProofInvalid.selector);
-        settlement.release(t, soloEntry, bytes.concat(output, bytes32(0)), proof);
+        settlement.release(
+            t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, bytes.concat(output, bytes32(0)), proof
+        );
     }
 
     function test_v1_13_open_with_prove_by_not_in_the_future_reverts() public {
@@ -247,7 +249,12 @@ contract SoloSettlementEscrowTest is SoloSettlementBase {
         t.asset = address(rt);
         _open(t);
         rt.mint(address(settlement), 5 * AMOUNT); // other locks in the same token
-        rt.arm(address(settlement), abi.encodeCall(SoloSettlement.release, (t, soloEntry, output, proof)));
+        rt.arm(
+            address(settlement),
+            abi.encodeCall(
+                SoloSettlement.release, (t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof)
+            )
+        );
         _release(t);
         assertTrue(rt.reentered(), "the token did call back");
         assertFalse(rt.innerCallSucceeded(), "the inner release failed");

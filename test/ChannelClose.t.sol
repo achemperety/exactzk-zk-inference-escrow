@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {ChannelCloseBase} from "./ChannelCloseBase.sol";
-import {AcceptAllTarget} from "./mocks/Mocks.sol";
+import {AcceptAllTarget, RejectAllTarget} from "./mocks/Mocks.sol";
 import {FalseReturningERC3009, MockERC3009, ReentrantERC3009} from "./mocks/MockERC3009.sol";
 import {IVerifierRegistry, VerifierEntry} from "../src/IVerifierRegistry.sol";
 import {ChannelSettlement, ChannelConfig} from "../src/ChannelSettlement.sol";
@@ -297,39 +297,46 @@ contract ChannelCloseTest is ChannelCloseBase {
     }
 
     /// Inverted on purpose: the previous version let its owner re-register a model with other
-    /// verifier contracts. Here nothing can re-point an id.
+    /// verifier contracts. Here nothing can re-point an id: an entry holds code hashes, not addresses.
     function test_it1_re_pointing_a_verifier_is_impossible() public {
         bytes32 id1 = set[MOCK1_INDEX];
-        // The same code at another address has the same id, and the id is taken.
-        VerifierEntry memory moved = mock1;
-        moved.target = address(new AcceptAllTarget());
+        // The same code at another address is the same entry, and the id is taken.
+        address otherCopy = address(new AcceptAllTarget());
         vm.expectRevert(abi.encodeWithSelector(IVerifierRegistry.AlreadyRegistered.selector, id1));
-        registry.register(moved);
+        registry.register(mock1, address(adapterV4), otherCopy);
 
-        // A batch cannot supply the moved entry under the registered id.
+        // A copy without the registered code is refused under the registered id.
         ChannelSettlement.Voucher memory v = _std(1, "rp");
         bytes32[] memory cm = new bytes32[](1);
         cm[0] = v.inputCommitment;
         bytes memory frame = _frame(0, 1, AMOUNT, v.proveBy, _signV(key, id, v));
         ChannelConfig[] memory cs = _one(c);
         bytes memory out = new bytes(OUTPUT_SIZE);
+        address notACopy = address(new RejectAllTarget());
         vm.expectRevert(abi.encodeWithSelector(ChannelSettlement.VerifierUnavailable.selector, id1));
-        settlement.settleBatch(moved, set, MOCK1_INDEX, cs, frame, cm, out, "");
+        settlement.settleBatch(
+            mock1, address(adapterV4), notACopy, MOCK_VERIFY_GAS, set, MOCK1_INDEX, cs, frame, cm, out, ""
+        );
 
         // Other code is another id, which the channel's verifier set does not name.
         VerifierEntry memory other = mock1;
         other.vkHash = keccak256("another circuit");
-        bytes32 otherId = registry.register(other);
+        bytes32 otherId = registry.register(other, address(adapterV4), mockTarget);
         bytes32[] memory otherSet = new bytes32[](1);
         otherSet[0] = otherId;
         bytes memory results = new bytes(1);
         results[0] = _code(ChannelSettlement.LaneResult.VerifierNotAllowed);
         vm.expectRevert(_nothingSettled(results));
-        settlement.settleBatch(other, otherSet, 0, cs, frame, cm, out, "");
+        settlement.settleBatch(
+            other, address(adapterV4), mockTarget, MOCK_VERIFY_GAS, otherSet, 0, cs, frame, cm, out, ""
+        );
 
         assertEq(keccak256(abi.encode(registry.entry(id1))), keccak256(abi.encode(mock1)), "the entry is as registered");
-        _settleOne(c, key, v);
-        assertEq(_seqOf(id), 1, "and still settles");
+        // Any live copy of the registered code serves: the presenter names it.
+        settlement.settleBatch(
+            mock1, address(adapterV4), otherCopy, MOCK_VERIFY_GAS, set, MOCK1_INDEX, cs, frame, cm, out, ""
+        );
+        assertEq(_seqOf(id), 1, "settles through another copy of the same code");
     }
 
     function testFuzz_it2_the_provider_is_paid_exactly_the_settled_vouchers(uint8 nPaid, uint8 nWaive, uint8 nPaidAfter)
@@ -938,7 +945,19 @@ contract ChannelCloseTest is ChannelCloseBase {
     function _settleRaw(ChannelConfig[] memory cs, bytes32 commitment, bytes memory frame) internal {
         bytes32[] memory cm = new bytes32[](1);
         cm[0] = commitment;
-        settlement.settleBatch(mock1, set, MOCK1_INDEX, cs, frame, cm, new bytes(OUTPUT_SIZE), "");
+        settlement.settleBatch(
+            mock1,
+            address(adapterV4),
+            mockTarget,
+            MOCK_VERIFY_GAS,
+            set,
+            MOCK1_INDEX,
+            cs,
+            frame,
+            cm,
+            new bytes(OUTPUT_SIZE),
+            ""
+        );
     }
 
     /// Storage slot of channel `cid`'s hot word: `_channels` is the contract's first variable.

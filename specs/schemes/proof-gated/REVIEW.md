@@ -90,7 +90,7 @@ Every requirement (MUST, MUST NOT, SHOULD, MAY) in the specification files, and 
 | R:76 | 60 s, 300 s; 10 minutes, 24 hours | `src/ChannelSettlement.sol`; `README.md` (reasons) |
 | R:96 | 160 bits; 2^160; 2^80 | `src/AuthCaptureProofOperator.sol` `termsAuthorizer`; derivation in `docs/spec-notes.md` |
 | R:120, R:136 | chain id 84532 | `deployments/base-sepolia.json` |
-| R:136–146 | addresses; verifyGas 600,000 and 660,000; 766,226; 839,705; 860,315 gas | `deployments/base-sepolia.json`; `script/DeployBaseSepolia.s.sol`; `measurements/2026-11-24-testnet/README.md` |
+| R:136–146 | addresses; verifyGas 600,000 and 660,000; 766,226; 839,705; 860,315 gas | `deployments/base-sepolia.json`; `script/DeployBaseSepolia.s.sol` (tag `v3.0.0-testnet`); `measurements/2026-11-24-testnet/README.md` |
 | R:154–159 | 768,174; 841,293; 113,661; 71,066; 895,250; 836,981; 899,361; 841,355; 793,491; 841,297 | `MEASUREMENTS.md` and the tests named there |
 
 ## Open points for the review

@@ -61,7 +61,7 @@ abstract contract ChannelForkBase is ChannelSettlementBase, GasMeter {
     function _cold() internal view returns (address[] memory a) {
         a = new address[](8);
         (a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]) =
-        (address(settlement), USDC, implementation, address(registry), address(adapter), K8, payers[0], provider);
+        (address(settlement), USDC, implementation, address(registry), address(adapterV4), K8, payers[0], provider);
     }
 
     function _openData(bytes32 salt) internal view returns (bytes memory) {
@@ -108,7 +108,19 @@ contract ChannelForkK8SteadyTest is ChannelForkBase {
         _settleK8(cs, _k8Frames(cs, 1));
         data = abi.encodeCall(
             ChannelSettlement.settleBatch,
-            (k8Entry, set, K8_INDEX, cs, _k8Frames(cs, 2), k8Commitments, k8Outputs, k8Proof)
+            (
+                k8Entry,
+                address(adapterV4),
+                K8,
+                K8_VERIFY_GAS_V2,
+                set,
+                K8_INDEX,
+                cs,
+                _k8Frames(cs, 2),
+                k8Commitments,
+                k8Outputs,
+                k8Proof
+            )
         );
     }
 
@@ -169,7 +181,17 @@ contract ChannelForkSmartWalletTest is ChannelForkBase {
 
         bytes memory sig = _voucher(walletOwnerKey, id, 1, AMOUNT, AMOUNT, soloCommitments[0], PROVE_BY);
         settlement.settleBatch(
-            soloEntry, set, SOLO_INDEX, cs, _frame(0, 1, AMOUNT, PROVE_BY, sig), soloCommitments, soloOutput, soloProof
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            set,
+            SOLO_INDEX,
+            cs,
+            _frame(0, 1, AMOUNT, PROVE_BY, sig),
+            soloCommitments,
+            soloOutput,
+            soloProof
         );
         assertEq(settlement.accrued(provider, USDC), AMOUNT, "settled");
     }

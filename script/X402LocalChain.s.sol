@@ -5,7 +5,7 @@ import {Script} from "forge-std/Script.sol";
 import {Fixtures} from "../test/fixtures/Fixtures.sol";
 import {MockERC3009} from "../test/mocks/MockERC3009.sol";
 import {VerifierRegistry} from "../src/VerifierRegistry.sol";
-import {Halo2EzklAdapter} from "../src/Halo2EzklAdapter.sol";
+import {Halo2EzklAdapterV4} from "../src/Halo2EzklAdapterV4.sol";
 import {VerifierEntry} from "../src/IVerifierRegistry.sol";
 import {SoloSettlement} from "../src/SoloSettlement.sol";
 import {AuthCaptureProofOperator} from "../src/AuthCaptureProofOperator.sol";
@@ -15,7 +15,8 @@ import {ERC3009PaymentCollector} from "lib/commerce-payments/src/collectors/ERC3
 
 /// Builds the chain state for the x402 end-to-end run (x402/README.md) and writes it to
 /// x402/.state/: `state.json` (every account, for x402/server/load_state.py to put on a local node
-/// started with chain id 84532) and `deployment.json` (addresses, the solo entry, the stored proof).
+/// started with chain id 84532) and `deployment.json` (addresses, the solo entry, the copies of its
+/// code and the gas a presenter names, the stored proof).
 ///
 ///     forge script script/X402LocalChain.s.sol
 ///
@@ -49,19 +50,17 @@ contract X402LocalChain is Script {
 
         vm.etch(SOLO, Fixtures.verifierBytecode());
         VerifierRegistry registry = new VerifierRegistry();
-        Halo2EzklAdapter adapter = new Halo2EzklAdapter();
+        Halo2EzklAdapterV4 adapter = new Halo2EzklAdapterV4();
         VerifierEntry memory e = VerifierEntry({
-            adapter: address(adapter),
             lanes: 1,
             outputSize: 320,
-            verifyGas: 600_000,
-            target: SOLO,
+            minVerifyGas: 645_000,
             adapterCodeHash: address(adapter).codehash,
             targetCodeHash: SOLO.codehash,
             vkHash: SOLO_VK_HASH,
             emptyLane: bytes32(0)
         });
-        bytes32 soloId = registry.register(e);
+        bytes32 soloId = registry.register(e, address(adapter), SOLO);
         SoloSettlement settlement = new SoloSettlement(registry);
         AuthCaptureProofOperator operator = new AuthCaptureProofOperator(IAuthCaptureEscrow(ESCROW), registry);
 
@@ -88,6 +87,9 @@ contract X402LocalChain is Script {
         vm.serializeAddress(k, "payTo", PAY_TO);
         vm.serializeBytes32(k, "verifierId", soloId);
         vm.serializeBytes(k, "entry", abi.encode(e));
+        vm.serializeAddress(k, "adapter", address(adapter));
+        vm.serializeAddress(k, "target", SOLO);
+        vm.serializeUint(k, "verifyGas", e.minVerifyGas);
         vm.serializeBytes32(k, "inputCommitment", bytes32(inst[0]));
         vm.serializeBytes(k, "output", out);
         string memory json = vm.serializeBytes(k, "proof", Fixtures.proofBytes());

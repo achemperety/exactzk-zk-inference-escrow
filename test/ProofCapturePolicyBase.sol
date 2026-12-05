@@ -25,12 +25,16 @@ abstract contract ProofCapturePolicyBase is AuthCaptureBase {
         pop = new PolicyCaptureOperator(escrow, policy);
     }
 
+    /// `policyData` with the copies and the gas the presenter names.
     function _proofData(
         address authorizer,
         address boundPolicy,
         bytes32 verifierId,
         bytes32 inputCommitment,
         VerifierEntry memory e,
+        address a,
+        address t,
+        uint256 g,
         bytes memory out,
         bytes memory prf
     ) internal pure returns (bytes memory) {
@@ -41,9 +45,36 @@ abstract contract ProofCapturePolicyBase is AuthCaptureBase {
                 verifierId: verifierId,
                 inputCommitment: inputCommitment,
                 entry: e,
+                adapter: a,
+                target: t,
+                verifyGas: g,
                 output: out,
                 proof: prf
             })
+        );
+    }
+
+    /// `policyData` presenting the reference copies (adapter V4, the solo verifier) with the solo floor.
+    function _proofData(
+        address authorizer,
+        address boundPolicy,
+        bytes32 verifierId,
+        bytes32 inputCommitment,
+        VerifierEntry memory e,
+        bytes memory out,
+        bytes memory prf
+    ) internal view returns (bytes memory) {
+        return _proofData(
+            authorizer,
+            boundPolicy,
+            verifierId,
+            inputCommitment,
+            e,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            out,
+            prf
         );
     }
 

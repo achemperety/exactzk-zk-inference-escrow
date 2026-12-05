@@ -124,6 +124,18 @@ abstract contract StandardsBase is ProofCoreBase {
     }
 
     function _respond(uint256 agentId, bytes32 claimedOutputHash, bytes32 salt) internal {
-        validator.respond(agentId, soloId, commitment, claimedOutputHash, salt, soloEntry, output, proof);
+        validator.respond(
+            agentId,
+            soloId,
+            commitment,
+            claimedOutputHash,
+            salt,
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
     }
 }

@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {IProofVerifier} from "../../../src/IProofVerifier.sol";
+import {IProofAdapter} from "../../../src/IProofAdapter.sol";
 
 /// @title Groth16Adapter (EXPERIMENTAL)
 /// @notice Adapter for Groth16 (BN254) verifiers exported by gnark (v0.16), for the second-backend
 /// prototype (measurements/experimental/groth16/). Measurement only: never registered or deployed on any
 /// network. The prototype's setup is single-party (insecure), and its circuit commits to the input with
 /// Poseidon2, not the canonical EZKL commitment, so it does not prove the same statement.
-/// @dev The statement is the one every adapter checks (IProofVerifier): for each lane, the circuit maps
+/// @dev The statement is the one every adapter checks (IProofAdapter): for each lane, the circuit maps
 /// the input committed to by `commitments[i]` to the lane's outputs. Public inputs, in order: each
 /// lane's commitment, then its outputs, one field element per 32 bytes, lane after lane. The proof is
 /// gnark's 256-byte uncompressed encoding. The verifier's `verifyProof(bytes, uint256[N])` reverts on a
 /// bad proof and returns nothing otherwise; its selector depends on N, so the call is encoded here.
-contract Groth16Adapter is IProofVerifier {
+/// gnark's exported verifier embeds its verifying key, which the entry's `targetCodeHash` fixes, so
+/// `vkHash` is accepted and not read, as in Halo2EzklAdapterV4.
+contract Groth16Adapter is IProofAdapter {
     /// @dev keccak256("groth16-bn254/gnark")
     bytes32 public constant PROOF_SYSTEM = keccak256("groth16-bn254/gnark");
 
@@ -25,6 +27,7 @@ contract Groth16Adapter is IProofVerifier {
 
     function verify(
         address target,
+        bytes32, /* vkHash: not read, see above */
         uint32 outputSize,
         bytes32[] calldata commitments,
         bytes calldata outputs,

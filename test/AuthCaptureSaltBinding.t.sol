@@ -95,7 +95,7 @@ contract AuthCaptureSaltBindingTest is AuthCaptureBase {
         AuthCaptureProofOperator.Terms memory t = _terms(randomNonce);
         IAuthCaptureEscrow.PaymentInfo memory q = _payment(t);
         _authorize(q);
-        op.captureWithProof(q, t, soloEntry, output, proof);
+        op.captureWithProof(q, t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof);
         assertEq(token.balanceOf(receiver), AMOUNT, "bound through receiverAuthorizer, captured with a random nonce");
     }
 }

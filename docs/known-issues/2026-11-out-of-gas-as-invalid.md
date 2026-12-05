@@ -97,7 +97,7 @@ The `v3.0.0-testnet` contracts keep their own check. They can also use the new e
 
 ## Deployment on Base Sepolia
 
-`script/DeployV31BaseSepolia.s.sol` reads the v3.0 registry and verifiers from [deployments/base-sepolia.json](../../deployments/base-sepolia.json). Before it sends anything, it checks the chain as the v3.0 script did:
+`script/DeployV31BaseSepolia.s.sol` (at tag `v3.1.0-testnet`; removed with v3.2, whose registry is another struct) reads the v3.0 registry and verifiers from [deployments/base-sepolia.json](../../deployments/base-sepolia.json). Before it sends anything, it checks the chain as the v3.0 script did:
 
 - the ERC-8004 registries' implementations;
 - x402's escrow and collector code;

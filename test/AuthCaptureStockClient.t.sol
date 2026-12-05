@@ -10,10 +10,14 @@ import {VerifierEntry} from "../src/IVerifierRegistry.sol";
 /// unmodified), replayed against the escrow built from source. The payment is the one the
 /// end-to-end run captured (x402/client/e2e.ts), read from x402/.state/stock-client-payment.json.
 /// That file is local and not tracked, so these tests skip when it is absent, as the fork tests do.
+/// They also skip when it was signed for another entry than v3.2's solo entry (adapter V4, 645,000):
+/// a payment recorded with an earlier version names an entry this check can no longer run, and
+/// `bash x402/run_e2e.sh` records a new one.
 contract AuthCaptureStockClientTest is AuthCaptureBase {
     string internal constant FIXTURE = "x402/.state/stock-client-payment.json";
 
     bool internal present;
+    bool internal current;
     IAuthCaptureEscrow.PaymentInfo internal p;
     bytes internal sig;
     uint256 internal saltNonce;
@@ -44,28 +48,28 @@ contract AuthCaptureStockClientTest is AuthCaptureBase {
         sig = vm.parseJsonBytes(j, ".payload.signature");
         saltNonce = vm.parseJsonUint(j, ".payload.saltNonce");
         advertisedAuthorizer = vm.parseJsonAddress(j, ".accepted.extra.receiverAuthorizer");
-        assertEq(vm.parseJsonBytes32(j, ".accepted.extra.verifierId"), soloIdV1, "same verifier entry as here");
+        current = vm.parseJsonBytes32(j, ".accepted.extra.verifierId") == soloId;
         assertEq(vm.parseJsonBytes32(j, ".accepted.extra.inputCommitment"), commitment, "same input commitment");
         token.mint(p.payer, 10 * AMOUNT);
         vm.warp(p.preApprovalExpiry - 600); // when it was signed
     }
 
     modifier withFixture() {
-        if (!present) vm.skip(true);
+        if (!present || !current) vm.skip(true);
         _;
     }
 
-    /// The recorded payment was signed for the entry registered with v3.0.0-testnet (the deployed
-    /// adapter, 600,000 gas), so this suite checks against that entry.
+    /// The recorded payment is signed for v3.2's solo entry, the one script/X402LocalChain.s.sol
+    /// registers, so this suite checks against that entry.
     function _t() internal view returns (AuthCaptureProofOperator.Terms memory) {
-        return AuthCaptureProofOperator.Terms({verifierId: soloIdV1, inputCommitment: commitment, saltNonce: saltNonce});
+        return AuthCaptureProofOperator.Terms({verifierId: soloId, inputCommitment: commitment, saltNonce: saltNonce});
     }
 
     function test_x402s_client_bound_the_terms_through_receiver_authorizer() public withFixture {
         assertEq(
-            advertisedAuthorizer, op.termsAuthorizer(soloIdV1, commitment), "the server advertised the terms address"
+            advertisedAuthorizer, op.termsAuthorizer(soloId, commitment), "the server advertised the terms address"
         );
-        assertEq(p.salt, op.boundSalt(soloIdV1, commitment, saltNonce), "the client's salt binds it, unchanged");
+        assertEq(p.salt, op.boundSalt(soloId, commitment, saltNonce), "the client's salt binds it, unchanged");
     }
 
     function test_x402s_client_payment_is_held_and_captured_only_with_a_valid_proof() public withFixture {
@@ -77,14 +81,14 @@ contract AuthCaptureStockClientTest is AuthCaptureBase {
         bytes memory bad = bytes.concat(proof);
         bad[100] = bytes1(uint8(bad[100]) ^ 0x01);
         vm.expectRevert(AuthCaptureProofOperator.ProofInvalid.selector);
-        op.captureWithProof(p, _t(), soloEntryV1, output, bad);
-        VerifierEntry memory e = soloEntryV1;
-        e.verifyGas += 1;
-        vm.expectRevert(abi.encodeWithSelector(AuthCaptureProofOperator.VerifierUnavailable.selector, soloIdV1));
-        op.captureWithProof(p, _t(), e, output, proof);
+        op.captureWithProof(p, _t(), soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, bad);
+        VerifierEntry memory e = soloEntry;
+        e.minVerifyGas += 1;
+        vm.expectRevert(abi.encodeWithSelector(AuthCaptureProofOperator.VerifierUnavailable.selector, soloId));
+        op.captureWithProof(p, _t(), e, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2 + 1, output, proof);
         assertEq(token.balanceOf(p.receiver), 0, "nothing paid on a failed check");
 
-        op.captureWithProof(p, _t(), soloEntryV1, output, proof);
+        op.captureWithProof(p, _t(), soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof);
         assertEq(token.balanceOf(p.receiver), AMOUNT, "paid with the proof");
         assertEq(token.balanceOf(p.payer), 9 * AMOUNT, "the payer paid once");
     }

@@ -86,7 +86,7 @@ abstract contract ChannelSettlementBase is ProofCoreBase {
 
         k8PaddedEntry = k8Entry;
         k8PaddedEntry.emptyLane = bytes32(FixturesK8.LANE7_COMMITMENT);
-        k8PaddedId = registry.register(k8PaddedEntry);
+        k8PaddedId = registry.register(k8PaddedEntry, address(adapterV4), K8);
 
         set = new bytes32[](3);
         (set[SOLO_INDEX], set[K8_INDEX], set[K8_PADDED_INDEX]) = (soloId, k8Id, k8PaddedId);
@@ -300,7 +300,19 @@ abstract contract ChannelSettlementBase is ProofCoreBase {
     // ── Settling ────────────────────────────────────────────────────────────────────────────────
 
     function _settleK8(ChannelConfig[] memory cs, bytes memory frames) internal {
-        settlement.settleBatch(k8Entry, set, K8_INDEX, cs, frames, k8Commitments, k8Outputs, k8Proof);
+        settlement.settleBatch(
+            k8Entry,
+            address(adapterV4),
+            K8,
+            K8_VERIFY_GAS_V2,
+            set,
+            K8_INDEX,
+            cs,
+            frames,
+            k8Commitments,
+            k8Outputs,
+            k8Proof
+        );
     }
 
     /// Run `settleBatch` with the K=8 proof and return what its `BatchSettled` log says.

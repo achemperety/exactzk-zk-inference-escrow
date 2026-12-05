@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {IProofVerifier} from "../../src/IProofVerifier.sol";
+import {IProofAdapter} from "../../src/IProofAdapter.sol";
 import {IVerifierRegistry, VerifierEntry} from "../../src/IVerifierRegistry.sol";
 import {ProofCheck, ProofStatus} from "../../src/ProofCheck.sol";
 
@@ -98,8 +98,12 @@ contract ExactCalldataTarget {
 
 bytes32 constant TEST_PROOF_SYSTEM = keccak256("test/constant");
 
-contract AlwaysTrueAdapter is IProofVerifier {
-    function verify(address, uint32, bytes32[] calldata, bytes calldata, bytes calldata) external pure returns (bool) {
+contract AlwaysTrueAdapter is IProofAdapter {
+    function verify(address, bytes32, uint32, bytes32[] calldata, bytes calldata, bytes calldata)
+        external
+        pure
+        returns (bool)
+    {
         return true;
     }
 
@@ -108,8 +112,12 @@ contract AlwaysTrueAdapter is IProofVerifier {
     }
 }
 
-contract AlwaysFalseAdapter is IProofVerifier {
-    function verify(address, uint32, bytes32[] calldata, bytes calldata, bytes calldata) external pure returns (bool) {
+contract AlwaysFalseAdapter is IProofAdapter {
+    function verify(address, bytes32, uint32, bytes32[] calldata, bytes calldata, bytes calldata)
+        external
+        pure
+        returns (bool)
+    {
         return false;
     }
 
@@ -197,6 +205,54 @@ contract GasGaugeAdapter {
     }
 }
 
+/// Answers whether the first word of the proof equals the `vkHash` it was given, so a test can see
+/// which `vkHash` the check passed. (ERC-8535's assets, test/mocks/Mocks.sol.)
+contract VkHashEchoAdapter is IProofAdapter {
+    function verify(address, bytes32 vkHash, uint32, bytes32[] calldata, bytes calldata, bytes calldata proof)
+        external
+        pure
+        returns (bool)
+    {
+        return proof.length >= 32 && bytes32(proof[:32]) == vkHash;
+    }
+
+    function proofSystem() external pure returns (bytes32) {
+        return TEST_PROOF_SYSTEM;
+    }
+}
+
+/// An adapter that does not follow the Adapter section's revert recommendation: it calls its
+/// target with all its gas and answers `false` whenever the target did not return exactly a 32-byte
+/// `1`, even when the target ran out of gas. Only the check's step 6 stands between its exhaustion
+/// and `Invalid`. It behaves as the v3.0 adapter (`Halo2EzklAdapter`) did, which the check can no
+/// longer call. (ERC-8535's assets, test/mocks/Mocks.sol.)
+contract AnswersFalseAdapter is IProofAdapter {
+    function verify(
+        address target,
+        bytes32,
+        uint32,
+        bytes32[] calldata commitments,
+        bytes calldata outputs,
+        bytes calldata proof
+    ) external view returns (bool ok) {
+        uint256 n = outputs.length / 32;
+        uint256[] memory instances = new uint256[](commitments.length + n);
+        for (uint256 i = 0; i < commitments.length; i++) {
+            instances[i] = uint256(commitments[i]);
+        }
+        for (uint256 j = 0; j < n; j++) {
+            instances[commitments.length + j] = uint256(bytes32(outputs[j * 32:j * 32 + 32]));
+        }
+        (bool success, bytes memory ret) =
+            target.staticcall(abi.encodeWithSignature("verifyProof(bytes,uint256[])", proof, instances));
+        ok = success && ret.length == 32 && abi.decode(ret, (uint256)) == 1;
+    }
+
+    function proofSystem() external pure returns (bytes32) {
+        return TEST_PROOF_SYSTEM;
+    }
+}
+
 // ── The library under test, made callable ───────────────────────────────────────────────────────
 
 contract ProofCheckHarness {
@@ -209,18 +265,25 @@ contract ProofCheckHarness {
     function checkWithEntry(
         bytes32 verifierId,
         VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
         bytes32[] calldata commitments,
         bytes calldata outputs,
         bytes calldata proof
     ) external view returns (ProofStatus) {
-        return ProofCheck.check(registry, verifierId, e, commitments, outputs, proof);
+        return ProofCheck.check(registry, verifierId, e, adapter, target, verifyGas, commitments, outputs, proof);
     }
 
-    function checkById(bytes32 verifierId, bytes32[] calldata commitments, bytes calldata outputs, bytes calldata proof)
-        external
-        view
-        returns (ProofStatus)
-    {
-        return ProofCheck.check(registry, verifierId, commitments, outputs, proof);
+    function checkById(
+        bytes32 verifierId,
+        address adapter,
+        address target,
+        uint256 verifyGas,
+        bytes32[] calldata commitments,
+        bytes calldata outputs,
+        bytes calldata proof
+    ) external view returns (ProofStatus) {
+        return ProofCheck.check(registry, verifierId, adapter, target, verifyGas, commitments, outputs, proof);
     }
 }

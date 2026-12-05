@@ -35,6 +35,12 @@ struct Terms {
 /// same input commitment settles any request that names them. Clients make commitments unique by
 /// including random nonce values in the committed input.
 ///
+/// Whoever presents the proof also names the copies of the entry's code to run (`adapter`,
+/// `target`) and the gas handed to the adapter (`verifyGas`, at least the entry's `minVerifyGas`).
+/// None of them is in the terms, so the payer's signature binds none of them: a destroyed copy or a
+/// gas repricing cannot strand a payment that was already agreed. A poor choice reverts or answers
+/// `VerifierUnavailable`, and anyone may present again up to `proveBy`.
+///
 /// No owner, no upgrade, no fee. The asset must move exact amounts; a token that charges a fee on
 /// transfer would make releases and refunds pay out more than was locked for them.
 contract SoloSettlement {
@@ -70,7 +76,8 @@ contract SoloSettlement {
     /// @notice The verifier ran and did not accept, or the output does not fit the entry.
     error ProofInvalid();
     /// @notice The terms name an unknown verifier, the supplied entry is not its registered entry,
-    /// or the adapter or verifier no longer has the registered code.
+    /// `adapter` or `target` does not have the registered code, or the check ran without a definite
+    /// answer (for example out of gas).
     error VerifierUnavailable(bytes32 verifierId);
     /// @notice `proveBy` has passed (or, for `open`, is not in the future).
     error Expired();
@@ -89,12 +96,18 @@ contract SoloSettlement {
     /// @notice Check the proof, pull `t.amount` from the payer with its authorization, pay `t.payTo`.
     /// @param e The registered entry of `t.verifierId`, supplied to save reading it from storage;
     /// it is checked against the registry's hash of the entry.
+    /// @param adapter A live copy of the entry's adapter, chosen by the presenter.
+    /// @param target A live copy of the entry's verifier, or `address(0)` if the entry has none.
+    /// @param verifyGas Gas handed to the adapter; at least `e.minVerifyGas`.
     /// @param validBefore The `validBefore` of the payer's authorization (its `validAfter` is 0).
     /// @param paymentSig The payer's signature over the authorization, as the token expects it.
     /// @param output The circuit's public output, `e.outputSize` bytes.
     function settle(
         Terms calldata t,
         VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
         uint256 validBefore,
         bytes calldata paymentSig,
         bytes calldata output,
@@ -102,7 +115,7 @@ contract SoloSettlement {
     ) external {
         if (block.timestamp > t.proveBy) revert Expired();
         bytes32 id = _requestId(PAYMENT_TYPEHASH, t);
-        _requireValidProof(t, e, output, proof);
+        _requireValidProof(t, e, adapter, target, verifyGas, output, proof);
         IERC3009(t.asset).receiveWithAuthorization(t.payer, address(this), t.amount, 0, validBefore, id, paymentSig);
         _pay(t.asset, t.payTo, t.amount);
         emit Settled(id, t.verifierId, t.payTo, output);
@@ -121,12 +134,21 @@ contract SoloSettlement {
     }
 
     /// @notice Pay the locked amount to `t.payTo` on a valid proof, up to and including `t.proveBy`.
-    /// Anyone may submit; the payment always goes to `t.payTo`.
-    function release(Terms calldata t, VerifierEntry calldata e, bytes calldata output, bytes calldata proof) external {
+    /// Anyone may submit; the payment always goes to `t.payTo`. `e`, `adapter`, `target` and
+    /// `verifyGas` are as for `settle`.
+    function release(
+        Terms calldata t,
+        VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
+        bytes calldata output,
+        bytes calldata proof
+    ) external {
         bytes32 id = _requestId(ESCROW_TYPEHASH, t);
         if (escrowState[id] != EscrowState.Open) revert NotOpen(id);
         if (block.timestamp > t.proveBy) revert Expired();
-        _requireValidProof(t, e, output, proof);
+        _requireValidProof(t, e, adapter, target, verifyGas, output, proof);
         escrowState[id] = EscrowState.Released;
         _pay(t.asset, t.payTo, t.amount);
         emit Settled(id, t.verifierId, t.payTo, output);
@@ -162,11 +184,20 @@ contract SoloSettlement {
         return keccak256(abi.encode(typehash, block.chainid, address(this), t));
     }
 
-    function _requireValidProof(Terms calldata t, VerifierEntry calldata e, bytes calldata output, bytes calldata proof)
-        private
-        view
-    {
-        ProofStatus status = ProofCheck.checkOne(registry, t.verifierId, e, t.inputCommitment, output, proof);
+    /// @dev Reverts with `ProofCheck.GasBelowMinimum` or `ProofCheck.InsufficientGasForVerifier` if
+    /// the adapter cannot be given `verifyGas` in full, at or above the entry's floor.
+    function _requireValidProof(
+        Terms calldata t,
+        VerifierEntry calldata e,
+        address adapter,
+        address target,
+        uint256 verifyGas,
+        bytes calldata output,
+        bytes calldata proof
+    ) private view {
+        ProofStatus status = ProofCheck.checkOne(
+            registry, t.verifierId, e, adapter, target, verifyGas, t.inputCommitment, output, proof
+        );
         if (status == ProofStatus.Valid) return;
         if (status == ProofStatus.Unverifiable) revert VerifierUnavailable(t.verifierId);
         revert ProofInvalid();

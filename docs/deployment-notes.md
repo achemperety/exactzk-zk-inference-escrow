@@ -31,19 +31,30 @@ The other contracts of the deployment were not looked up on Sourcify.
 
 ## How to deploy
 
-`script/DeployBaseSepolia.s.sol` performs the order below; the holder of the deployer keystore runs it through `scripts/deploy.sh`:
+`script/DeployV32BaseSepolia.s.sol` performs the order below for version 3.2; the holder of the deployer keystore runs it through `scripts/deploy.sh`:
 
 ```
 bash scripts/deploy.sh balances   # the deployer's ETH and USDC
 bash scripts/deploy.sh dry        # simulation against Base Sepolia, nothing sent
-bash scripts/deploy.sh send       # broadcast, one transaction at a time
+bash scripts/deploy.sh send       # broadcast, one transaction at a time; writes deployments/base-sepolia-v3.2.json
+bash scripts/deploy.sh check      # read-only check of the broadcast against the chain; completes the record
 ```
 
-Forge executes the whole script locally before it sends anything, and the script stops there if Base Sepolia is not what was checked: the ERC-1967 implementations behind the ERC-8004 Validation and Identity Registry proxies, the Identity Registry the Validation Registry points to, the code hashes of x402's escrow and ERC-3009 collector at the canonical addresses and the escrow that collector serves, and two units of USDC in the deployer's balance for the seeds. After deploying it checks its own result: both verifiers' code hashes, both verifier ids, both seeds, and every contract's links to the registry, the Validation Registry and the escrow. `test/DeployBaseSepolia.t.sol` runs the same script against local copies of those contracts, including one test per refusal; `test/DeployBaseSepoliaFork.t.sol` (opt-in, `FORK_RPC_URL`) runs it unchanged on a fork of Base Sepolia.
+Forge executes the whole script locally before it sends anything, and the script stops there if Base Sepolia is not what was checked: the ERC-1967 implementations behind the ERC-8004 Validation and Identity Registry proxies, the Identity Registry the Validation Registry points to, the code hashes of x402's escrow and ERC-3009 collector at the canonical addresses and the escrow that collector serves, and two units of USDC in the deployer's balance for the seeds. After deploying it checks its own result: the registry's and the adapter's code, both verifiers' code hashes, both verifier ids (ERC-8535's reference ids), both registered entries, both seeds, and every contract's links to the registry, the Validation Registry and the escrow. It then runs the stored solo proof through the full check against the new contracts (`Valid`, and `Invalid` with a changed output), and both stored proofs through the new adapter at their floors. These are local calls; nothing more is sent. With `--broadcast`, and only then, it writes `deployments/base-sepolia-v3.2.json` from that run: the addresses, the ids and the entries. The transaction hashes, blocks and gas are in Forge's `broadcast/DeployV32BaseSepolia.s.sol/84532/run-latest.json`, and `deploy.sh check` adds the commit, the blocks and the date to the record after checking every address in it against the chain. `test/DeployV32BaseSepolia.t.sol` runs the same script against local copies of those contracts, including one test per refusal; `test/DeployV32BaseSepoliaFork.t.sol` (opt-in, `FORK_RPC_URL`) runs it unchanged on a fork of Base Sepolia.
 
-A rehearsal on a local fork of Base Sepolia (block 62,960,977, sent from the deployer's address with Anvil's impersonation, nothing sent to the chain) used 16,864,240 gas in 13 transactions; the deployment itself used the same per transaction except the second seed (62,135 instead of 57,335, because the deployer kept USDC afterwards): 3,943,464 and 3,943,068 for the solo and K=8 verifiers, 2,623,382 for `ChannelSettlement`, 1,552,450 for `AuthCaptureProofOperator`, 1,225,966 for `ProofEvaluator8183`, 1,204,388 for `SoloSettlement`, 934,573 for `ProofValidator8004`, 626,358 for `VerifierRegistry`, 347,283 for `Halo2EzklAdapter`, 171,913 and 171,925 for the two registrations, 62,135 and 57,335 for the two seeds. The L1 data fee for its 75,839 bytes of calldata was bounded at about 1.1 × 10^-13 ETH by the chain's gas price oracle that day.
+For v3.2, a dry run on 2026-12-05 against a fork of Base Sepolia at block 67,820,441 (`forge script script/DeployV32BaseSepolia.s.sol --fork-url … --sender <the deployer's address>`, no keystore, nothing sent) passed every check of the script. Forge's simulation, at 100% instead of its default 130%, put the 13 transactions at 16,964,753 gas:
+- 3,943,464 and 3,943,068 for the solo and K=8 verifiers;
+- 2,708,238 for `ChannelSettlement`, 1,571,233 for `AuthCaptureProofOperator`, 1,242,084 for `ProofEvaluator8183`, 1,221,037 for `SoloSettlement` and 939,045 for `ProofValidator8004`;
+- 525,337 for `VerifierRegistry` and 413,065 for `Halo2EzklAdapterV4`;
+- 167,726 and 158,420 for the two registrations, and 66,018 for each seed.
 
-The verifier entries registered, and their ids (the ids `test/ProofCoreBase.sol` computes for the same entries):
+The 76,349 bytes of call data had an L1 data fee bounded at 1,430,642,515 wei (about 1.4 × 10^-9 ETH) by the chain's gas price oracle at that block. Against v3.0 (below), the total is 100,513 gas more: the registry is 101,021 less, and the adapter 65,782 more, `ChannelSettlement` 84,856 more and every other consumer 4,000 to 19,000 more.
+
+The v3.0 and v3.1 scripts (`script/DeployBaseSepolia.s.sol`, `script/DeployV31BaseSepolia.s.sol`) and their tests were removed with v3.2, whose registry is another struct; they are at the tags `v3.0.0-testnet` and `v3.1.0-testnet`. The figures and the order of the v3.0 deployment below are theirs.
+
+For v3.0, a rehearsal on a local fork of Base Sepolia (block 62,960,977, sent from the deployer's address with Anvil's impersonation, nothing sent to the chain) used 16,864,240 gas in 13 transactions; the deployment itself used the same per transaction except the second seed (62,135 instead of 57,335, because the deployer kept USDC afterwards): 3,943,464 and 3,943,068 for the solo and K=8 verifiers, 2,623,382 for `ChannelSettlement`, 1,552,450 for `AuthCaptureProofOperator`, 1,225,966 for `ProofEvaluator8183`, 1,204,388 for `SoloSettlement`, 934,573 for `ProofValidator8004`, 626,358 for `VerifierRegistry`, 347,283 for `Halo2EzklAdapter`, 171,913 and 171,925 for the two registrations, 62,135 and 57,335 for the two seeds. The L1 data fee for its 75,839 bytes of calldata was bounded at about 1.1 × 10^-13 ETH by the chain's gas price oracle that day.
+
+The verifier entries v3.0 registered, and their ids (the ids `test/ProofCoreBase.sol` computes for the same entries):
 
 | Entry | Lanes | Output bytes per lane | `verifyGas` | Verifier code hash | Id |
 |---|---:|---:|---:|---|---|
@@ -59,9 +70,9 @@ The verifier entries registered, and their ids (the ids `test/ProofCoreBase.sol`
 ## Order
 
 1. `VerifierRegistry`.
-2. `Halo2EzklAdapter`.
+2. `Halo2EzklAdapterV4` (v3.0: `Halo2EzklAdapter`; v3.1: `Halo2EzklAdapterV2`).
 3. The two pinned EZKL verifiers, from the runtime bytecode in `test/fixtures/` (solo and K=8), deployed as they are behind an 11-byte creation prefix that returns them, not recompiled. Their code hashes must equal the pinned ones before anything is registered: the entries carry the pinned hashes, so registration reverts otherwise.
-4. Register the solo and K=8 entries. The returned ids must equal the ids the tests compute for the same entries.
+4. Register the solo and K=8 entries, showing the registry the adapter and the verifier just deployed (`register(entry, adapter, target)`); the entries themselves hold only the code hashes. The returned ids must equal the ids the tests compute for the same entries, which for v3.2 are ERC-8535's two reference ids.
 5. `SoloSettlement(registry)` and `ChannelSettlement(registry)`.
 6. Seed each settlement contract with one unit of USDC (0.000001 USDC), sent by the deployer with a plain `transfer`.
 7. `ProofEvaluator8183(registry)`. It takes no job contract: it serves any job contract with the ABI of the ERC-8183 reference implementation, named per call.

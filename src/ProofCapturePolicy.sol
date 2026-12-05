@@ -20,12 +20,18 @@ import {ProofCheck, ProofStatus} from "./ProofCheck.sol";
 ///
 /// Answers, never reverts, for every outcome it can name:
 /// - `DENIED`: `policyData` does not open the payment's salt to these terms.
-/// - `VERIFIER_UNAVAILABLE`: unknown verifier, an entry that is not its registered entry, or code that
-///   is not the registered code. Never reported as `PROOF_INVALID`.
+/// - `VERIFIER_UNAVAILABLE`: unknown verifier, an entry that is not its registered entry, copies that
+///   do not have the registered code, or a check without a definite answer (for example out of gas).
+///   Never reported as `PROOF_INVALID`.
 /// - `PROOF_INVALID`: the verifier ran and did not accept, or the output does not fit the entry.
 /// - `AUTHORIZED`: the verifier ran and accepted.
-/// It reverts only when `policyData` is not an encoding of `ProofData`, and with
-/// `InsufficientGasForVerifier` when the call cannot give the verifier its full allowance.
+/// It reverts only when `policyData` is not an encoding of `ProofData`, with `GasBelowMinimum` when
+/// `verifyGas` is below the entry's floor, and with `InsufficientGasForVerifier` when the call cannot
+/// give the adapter `verifyGas` in full.
+///
+/// `policyData` carries, beside the proof, the copies of the entry's code to run (`adapter`,
+/// `target`) and the gas handed to the adapter (`verifyGas`). The payer's salt binds none of them, so
+/// a destroyed copy or a gas repricing cannot strand a hold that was already placed.
 ///
 /// No owner, no storage. Usable today by a `"custom"` operator that consults it
 /// (`PolicyCaptureOperator`); shaped for the reserved `"policy"` type.
@@ -48,6 +54,9 @@ contract ProofCapturePolicy is ICapturePolicyStatus {
         bytes32 verifierId;
         bytes32 inputCommitment;
         VerifierEntry entry; // the registered entry of `verifierId`
+        address adapter; // a live copy of the entry's adapter, chosen by the presenter
+        address target; // a live copy of the entry's verifier, or zero if the entry has none
+        uint256 verifyGas; // gas handed to the adapter; at least `entry.minVerifyGas`
         bytes output; // the circuit's public output, `entry.outputSize` bytes
         bytes proof;
     }
@@ -137,8 +146,9 @@ contract ProofCapturePolicy is ICapturePolicyStatus {
         if (paymentInfo.salt != boundSalt(d.receiverAuthorizer, d.policy, d.verifierId, d.inputCommitment)) {
             return PolicyStatus.DENIED;
         }
-        ProofStatus s =
-            ProofCheck.checkOneInMemory(registry, d.verifierId, d.entry, d.inputCommitment, d.output, d.proof);
+        ProofStatus s = ProofCheck.checkOneInMemory(
+            registry, d.verifierId, d.entry, d.adapter, d.target, d.verifyGas, d.inputCommitment, d.output, d.proof
+        );
         if (s == ProofStatus.Valid) return PolicyStatus.AUTHORIZED;
         if (s == ProofStatus.Unverifiable) return PolicyStatus.VERIFIER_UNAVAILABLE;
         return PolicyStatus.PROOF_INVALID;

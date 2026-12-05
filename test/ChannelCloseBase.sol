@@ -19,15 +19,16 @@ abstract contract ChannelCloseBase is ChannelSettlementBase {
 
     VerifierEntry internal mock1;
     VerifierEntry internal mock4;
+    address internal mockTarget; // the mock entries' verifier: accepts everything
 
     function setUp() public virtual override {
         super.setUp();
-        address acceptAll = address(new AcceptAllTarget());
-        mock1 = _entry(address(adapter), acceptAll, 1, OUTPUT_SIZE, MOCK_VERIFY_GAS, keccak256("mock1"));
-        mock4 = _entry(address(adapter), acceptAll, 4, OUTPUT_SIZE, MOCK_VERIFY_GAS, keccak256("mock4"));
+        mockTarget = address(new AcceptAllTarget());
+        mock1 = _entry(address(adapterV4), mockTarget, 1, OUTPUT_SIZE, MOCK_VERIFY_GAS, keccak256("mock1"));
+        mock4 = _entry(address(adapterV4), mockTarget, 4, OUTPUT_SIZE, MOCK_VERIFY_GAS, keccak256("mock4"));
         mock4.emptyLane = PAD;
-        bytes32 id1 = registry.register(mock1);
-        bytes32 id4 = registry.register(mock4);
+        bytes32 id1 = registry.register(mock1, address(adapterV4), mockTarget);
+        bytes32 id4 = registry.register(mock4, address(adapterV4), mockTarget);
         bytes32[] memory s = new bytes32[](5);
         (s[0], s[1], s[2], s[3], s[4]) = (set[0], set[1], set[2], id1, id4);
         set = s;
@@ -67,6 +68,9 @@ abstract contract ChannelCloseBase is ChannelSettlementBase {
             ChannelSettlement.settleBatch,
             (
                 one ? mock1 : mock4,
+                address(adapterV4),
+                mockTarget,
+                uint256(MOCK_VERIFY_GAS),
                 set,
                 one ? MOCK1_INDEX : MOCK4_INDEX,
                 cs,

@@ -215,7 +215,19 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
     }
 
     function _claim(x402BatchSettlement.VoucherClaim memory vc, Request memory q) internal {
-        gate.claimWithProof(vc, terms, _rootSig(channelId, terms, payerKey), q.leaf, q.inc, soloEntry, output, proof);
+        gate.claimWithProof(
+            vc,
+            terms,
+            _rootSig(channelId, terms, payerKey),
+            q.leaf,
+            q.inc,
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
     }
 
     function _claimed() internal view returns (uint128 totalClaimed) {
@@ -312,10 +324,34 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
         bytes memory sig = _rootSig(channelId, terms, payerKey);
         vm.prank(stranger);
         vm.expectRevert(abi.encodeWithSelector(ProofClaimGate.ClaimNotOneUnit.selector, 0, UNIT));
-        gate.claimWithProof(none, terms, sig, first.leaf, first.inc, soloEntry, output, proof);
+        gate.claimWithProof(
+            none,
+            terms,
+            sig,
+            first.leaf,
+            first.inc,
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
         vm.prank(stranger);
         vm.expectRevert(abi.encodeWithSelector(ProofClaimGate.ClaimNotOneUnit.selector, UNIT / 2, UNIT));
-        gate.claimWithProof(half, terms, sig, first.leaf, first.inc, soloEntry, output, proof);
+        gate.claimWithProof(
+            half,
+            terms,
+            sig,
+            first.leaf,
+            first.inc,
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
 
         vm.prank(stranger);
         _claim(_voucher(config, 2 * UNIT, UNIT), _inclusion(0, solo, 0));
@@ -341,7 +377,9 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
         Request memory inc = _inclusion(0, solo, 0);
         bytes memory sig = _rootSig(channelId, terms, payerKey);
         vm.expectRevert(abi.encodeWithSelector(ProofClaimGate.ClaimNotOneUnit.selector, 3 * UNIT, 2 * UNIT));
-        gate.claimWithProof(two, terms, sig, inc.leaf, inc.inc, soloEntry, output, proof);
+        gate.claimWithProof(
+            two, terms, sig, inc.leaf, inc.inc, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof
+        );
         assertEq(token.balanceOf(payee0), 0, "nothing paid");
         assertEq(_claimed(), UNIT, "nothing more claimed");
     }
@@ -387,7 +425,19 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
         Request memory inc = _inclusion(1, solo, 1);
         bytes memory sig = _rootSig(channelId, terms, payerKey);
         vm.expectRevert(ProofClaimGate.ProofInvalid.selector);
-        gate.claimWithProof(vc, terms, sig, inc.leaf, inc.inc, soloEntry, output, _flip(proof, 100));
+        gate.claimWithProof(
+            vc,
+            terms,
+            sig,
+            inc.leaf,
+            inc.inc,
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            _flip(proof, 100)
+        );
         assertFalse(gate.proven(gate.rootDigestOf(channelId, terms), 1), "still open");
         _claim(vc, inc);
         assertEq(_claimed(), UNIT, "then the valid proof claims");
@@ -401,10 +451,22 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
         _claim(vc, inc);
 
         VerifierEntry memory e = soloEntry;
-        e.verifyGas += 1;
+        e.minVerifyGas += 1;
         bytes memory sig = _rootSig(channelId, terms, payerKey);
         vm.expectRevert(abi.encodeWithSelector(ProofClaimGate.VerifierUnavailable.selector, soloId));
-        gate.claimWithProof(vc, terms, sig, inc.leaf, inc.inc, e, output, _flip(proof, 100));
+        gate.claimWithProof(
+            vc,
+            terms,
+            sig,
+            inc.leaf,
+            inc.inc,
+            e,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2 + 1,
+            output,
+            _flip(proof, 100)
+        );
         assertEq(_claimed(), 0, "nothing claimed");
     }
 
@@ -416,14 +478,28 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
         (, uint256 otherKey) = makeAddrAndKey("not the payer");
         bytes memory byOther = _rootSig(channelId, terms, otherKey);
         vm.expectRevert(ProofClaimGate.RootSignatureInvalid.selector);
-        gate.claimWithProof(vc, terms, byOther, inc.leaf, inc.inc, soloEntry, output, proof);
+        gate.claimWithProof(
+            vc,
+            terms,
+            byOther,
+            inc.leaf,
+            inc.inc,
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
+        );
 
         // Signed terms, altered after signing: a higher price.
         bytes memory sig = _rootSig(channelId, terms, payerKey);
         ProofClaimGate.RootTerms memory dearer = terms;
         dearer.unitPrice = 2 * UNIT;
         vm.expectRevert(ProofClaimGate.RootSignatureInvalid.selector);
-        gate.claimWithProof(vc, dearer, sig, inc.leaf, inc.inc, soloEntry, output, proof);
+        gate.claimWithProof(
+            vc, dearer, sig, inc.leaf, inc.inc, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof
+        );
     }
 
     function test_a_root_signed_for_one_channel_does_not_open_another() public {
@@ -434,7 +510,17 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
         x402BatchSettlement.VoucherClaim memory vc = _voucher(other, 2 * UNIT, UNIT);
         vm.expectRevert(ProofClaimGate.RootSignatureInvalid.selector);
         gate.claimWithProof(
-            vc, terms, sigForFirst, _inclusion(1, solo, 1).leaf, _inclusion(1, solo, 1).inc, soloEntry, output, proof
+            vc,
+            terms,
+            sigForFirst,
+            _inclusion(1, solo, 1).leaf,
+            _inclusion(1, solo, 1).inc,
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
         );
     }
 
@@ -444,7 +530,17 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
         x402BatchSettlement.VoucherClaim memory vc = _voucher(config, 2 * UNIT, UNIT);
         vm.expectRevert(ProofClaimGate.RootSignatureInvalid.selector);
         gate.claimWithProof(
-            vc, terms, sigForOther, _inclusion(1, solo, 1).leaf, _inclusion(1, solo, 1).inc, soloEntry, output, proof
+            vc,
+            terms,
+            sigForOther,
+            _inclusion(1, solo, 1).leaf,
+            _inclusion(1, solo, 1).inc,
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
         );
     }
 
@@ -515,7 +611,17 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
         bytes memory sig = _rootSig(leakyId, terms, payerKey);
         vm.expectRevert(ProofClaimGate.NotThisGate.selector);
         gate.claimWithProof(
-            vc, terms, sig, _inclusion(1, solo, 1).leaf, _inclusion(1, solo, 1).inc, soloEntry, output, proof
+            vc,
+            terms,
+            sig,
+            _inclusion(1, solo, 1).leaf,
+            _inclusion(1, solo, 1).inc,
+            soloEntry,
+            address(adapterV4),
+            SOLO,
+            SOLO_VERIFY_GAS_V2,
+            output,
+            proof
         );
 
         // Why: x402BatchSettlement admits both the receiver and the receiver authorizer.
@@ -560,17 +666,20 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
                 _inclusion(1, solo, 1).leaf,
                 _inclusion(1, solo, 1).inc,
                 soloEntry,
+                address(adapterV4),
+                SOLO,
+                SOLO_VERIFY_GAS_V2,
                 output,
                 proof
             )
         );
         address[] memory cold = new address[](7);
         (cold[0], cold[1], cold[2], cold[3], cold[4], cold[5], cold[6]) =
-        (address(gate), address(settlement), address(registry), address(adapter), SOLO, payer, address(token));
+        (address(gate), address(settlement), address(registry), address(adapterV4), SOLO, payer, address(token));
         TxGas memory g = _measure(stranger, address(gate), data, cold);
         _log("ProofClaimGate.claimWithProof, the channel's first claim", g);
         assertEq(_claimed(), UNIT, "the measured call claimed");
-        assertLe(g.total, 841_700, "pin: measured 841,297");
+        assertLe(g.total, 842_100, "pin: measured 841,871");
     }
 
     /// The channel's second claim, from a second signed batch: the channel's and the receiver's
@@ -591,16 +700,19 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
                 _inclusion(0, solo, 0).leaf,
                 _inclusion(0, solo, 0).inc,
                 soloEntry,
+                address(adapterV4),
+                SOLO,
+                SOLO_VERIFY_GAS_V2,
                 output,
                 proof
             )
         );
         address[] memory cold = new address[](7);
         (cold[0], cold[1], cold[2], cold[3], cold[4], cold[5], cold[6]) =
-        (address(gate), address(settlement), address(registry), address(adapter), SOLO, payer, address(token));
+        (address(gate), address(settlement), address(registry), address(adapterV4), SOLO, payer, address(token));
         TxGas memory g = _measure(stranger, address(gate), data, cold);
         _log("ProofClaimGate.claimWithProof, steady", g);
         assertEq(_claimed(), 2 * UNIT, "the measured call claimed");
-        assertLe(g.total, 793_900, "pin: measured 793,491");
+        assertLe(g.total, 794_300, "pin: measured 794,077");
     }
 }

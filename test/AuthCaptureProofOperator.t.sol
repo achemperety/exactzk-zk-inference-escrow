@@ -19,7 +19,7 @@ contract AuthCaptureProofOperatorTest is AuthCaptureBase {
     }
 
     function _capture(IAuthCaptureEscrow.PaymentInfo memory p, AuthCaptureProofOperator.Terms memory t) internal {
-        op.captureWithProof(p, t, soloEntry, output, proof);
+        op.captureWithProof(p, t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof);
     }
 
     function _assertHeld(IAuthCaptureEscrow.PaymentInfo memory p, uint120 amount) internal view {
@@ -75,13 +75,13 @@ contract AuthCaptureProofOperatorTest is AuthCaptureBase {
         _authorize(p);
 
         vm.expectRevert(AuthCaptureProofOperator.ProofInvalid.selector);
-        op.captureWithProof(p, t, soloEntry, output, _flip(proof, 100));
+        op.captureWithProof(p, t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, _flip(proof, 100));
         bytes memory other = bytes.concat(output);
         _setWord(other, 2, _word(other, 2) + 1);
         vm.expectRevert(AuthCaptureProofOperator.ProofInvalid.selector);
-        op.captureWithProof(p, t, soloEntry, other, proof);
+        op.captureWithProof(p, t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, other, proof);
         vm.expectRevert(AuthCaptureProofOperator.ProofInvalid.selector);
-        op.captureWithProof(p, t, soloEntry, output, "");
+        op.captureWithProof(p, t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, "");
         _assertHeld(p, AMOUNT);
 
         // Before the capture deadline the payer cannot take the hold back; from it on, it can.
@@ -103,9 +103,9 @@ contract AuthCaptureProofOperatorTest is AuthCaptureBase {
         _authorize(p);
 
         VerifierEntry memory e = soloEntry;
-        e.verifyGas += 1;
+        e.minVerifyGas += 1;
         vm.expectRevert(abi.encodeWithSelector(AuthCaptureProofOperator.VerifierUnavailable.selector, soloId));
-        op.captureWithProof(p, t, e, output, proof);
+        op.captureWithProof(p, t, e, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2 + 1, output, proof);
 
         vm.etch(SOLO, FixturesK8.verifierBytecode());
         vm.expectRevert(abi.encodeWithSelector(AuthCaptureProofOperator.VerifierUnavailable.selector, soloId));
@@ -221,7 +221,7 @@ contract AuthCaptureProofOperatorTest is AuthCaptureBase {
             output
         );
         vm.prank(relayer);
-        op.chargeWithProof(p, COLLECTOR, sig, t, soloEntry, output, proof);
+        op.chargeWithProof(p, COLLECTOR, sig, t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof);
         assertEq(token.balanceOf(receiver), AMOUNT, "receiver paid");
         assertEq(token.balanceOf(payer), 9 * AMOUNT, "payer charged");
         (uint120 capturable, uint120 refundable) = _held(p);
@@ -234,11 +234,15 @@ contract AuthCaptureProofOperatorTest is AuthCaptureBase {
         IAuthCaptureEscrow.PaymentInfo memory p = _payment(t);
         bytes memory sig = _sign(p, payerKey);
         vm.expectRevert(AuthCaptureProofOperator.ProofInvalid.selector);
-        op.chargeWithProof(p, COLLECTOR, sig, t, soloEntry, output, _flip(proof, 7));
+        op.chargeWithProof(
+            p, COLLECTOR, sig, t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, _flip(proof, 7)
+        );
         vm.expectRevert(AuthCaptureProofOperator.TermsMismatch.selector);
-        op.chargeWithProof(p, COLLECTOR, sig, _terms(NONCE + 1), soloEntry, output, proof);
+        op.chargeWithProof(
+            p, COLLECTOR, sig, _terms(NONCE + 1), soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof
+        );
         assertEq(token.balanceOf(payer), 10 * AMOUNT, "nothing moved");
-        op.chargeWithProof(p, COLLECTOR, sig, t, soloEntry, output, proof);
+        op.chargeWithProof(p, COLLECTOR, sig, t, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, output, proof);
         assertEq(token.balanceOf(receiver), AMOUNT, "the same authorization then pays with the proof");
     }
 

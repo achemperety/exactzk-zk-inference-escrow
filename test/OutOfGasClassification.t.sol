@@ -6,6 +6,9 @@ import {VerifierEntry} from "../src/IVerifierRegistry.sol";
 import {IProofVerifier} from "../src/IProofVerifier.sol";
 import {ProofStatus} from "../src/ProofCheck.sol";
 import {Halo2EzklAdapterV2} from "../src/Halo2EzklAdapterV2.sol";
+import {Halo2EzklAdapterV4} from "../src/Halo2EzklAdapterV4.sol";
+import {IProofAdapter} from "../src/IProofAdapter.sol";
+import {AnswersFalseAdapter} from "./mocks/Mocks.sol";
 
 // docs/known-issues/2026-11-out-of-gas-as-invalid.md. A verifier that runs out of gas must never
 // read as Invalid. The exhaustion chains below are ported from the step-6 probe of the ERC draft:
@@ -118,24 +121,40 @@ contract LeaveGasTarget {
     }
 }
 
+// The check calls `IProofAdapter.verify` with the entry's `vkHash` (ERC-8535 at 3400678a), which the
+// v3.0 and v3.1 adapters do not implement. Through the check, `AnswersFalseAdapter` stands in for the
+// v3.0 adapter (it answers `false` when its target runs out of gas, as that adapter did) and adapter
+// V4 for V2, whose logic it keeps. The tests that call V2 directly still describe the v3.1 adapter.
 contract OutOfGasClassificationTest is ProofCoreBase {
     uint32 internal constant PROBE_ALLOWANCE = 600_000;
 
-    function _check(bytes32 id, VerifierEntry memory e, bytes32[] memory c, bytes memory o, bytes memory p)
-        internal
-        view
-        returns (ProofStatus status)
-    {
-        status = harness.checkWithEntry(id, e, c, o, p);
-        _assertStatus(harness.checkById(id, c, o, p), status);
+    AnswersFalseAdapter internal answersFalse;
+
+    function setUp() public override {
+        super.setUp();
+        answersFalse = new AnswersFalseAdapter();
+    }
+
+    /// Both forms of the check, presenting `a` and `t` with `g` gas; they must agree.
+    function _check(
+        bytes32 id,
+        VerifierEntry memory e,
+        address a,
+        address t,
+        uint256 g,
+        bytes32[] memory c,
+        bytes memory o,
+        bytes memory p
+    ) internal view returns (ProofStatus status) {
+        status = harness.checkWithEntry(id, e, a, t, g, c, o, p);
+        _assertStatus(harness.checkById(id, a, t, g, c, o, p), status);
     }
 
     /// Register `target` behind `adapter_` with the probe's allowance and check the solo statement.
     function _checkTarget(address adapter_, address target) internal returns (ProofStatus) {
-        VerifierEntry memory e = _entry(adapter_, target, 1, OUTPUT_SIZE, PROBE_ALLOWANCE, bytes32(0));
-        bytes32 id = registry.register(e);
+        (VerifierEntry memory e, bytes32 id) = _register(adapter_, target, 1, OUTPUT_SIZE, PROBE_ALLOWANCE, bytes32(0));
         (bytes32[] memory c, bytes memory o, bytes memory p) = _solo();
-        return _check(id, e, c, o, p);
+        return _check(id, e, adapter_, target, PROBE_ALLOWANCE, c, o, p);
     }
 
     function _chains() internal returns (address[7] memory t, string[7] memory label) {
@@ -158,24 +177,24 @@ contract OutOfGasClassificationTest is ProofCoreBase {
 
     // ── Exhaustion chains (the probe's cases) ───────────────────────────────────────────────────
 
-    /// Behind the deployed adapter, which answers `false` for all of them: the check alone must
-    /// read every chain up to d = 4, and both precompile cases, as Unverifiable.
-    function test_exhaustion_to_depth_4_is_unverifiable_behind_the_deployed_adapter() public {
+    /// Behind an adapter that answers `false` for all of them, as the v3.0 adapter did: the check
+    /// alone must read every chain up to d = 4, and both precompile cases, as Unverifiable.
+    function test_exhaustion_to_depth_4_is_unverifiable_behind_an_adapter_that_answers_false() public {
         (address[7] memory t, string[7] memory label) = _chains();
         for (uint256 i = 0; i < 6; i++) {
-            assertEq(uint8(_checkTarget(address(adapter), t[i])), uint8(ProofStatus.Unverifiable), label[i]);
+            assertEq(uint8(_checkTarget(address(answersFalse), t[i])), uint8(ProofStatus.Unverifiable), label[i]);
         }
     }
 
-    function test_exhaustion_to_depth_4_is_unverifiable_behind_adapter_v2() public {
+    function test_exhaustion_to_depth_4_is_unverifiable_behind_adapter_v4() public {
         (address[7] memory t, string[7] memory label) = _chains();
         for (uint256 i = 0; i < 6; i++) {
-            assertEq(uint8(_checkTarget(address(adapterV2), t[i])), uint8(ProofStatus.Unverifiable), label[i]);
+            assertEq(uint8(_checkTarget(address(adapterV4), t[i])), uint8(ProofStatus.Unverifiable), label[i]);
         }
     }
 
-    /// Adapter V2 itself reverts for every chain up to d = 4 instead of answering `false`.
-    function test_adapter_v2_reverts_on_exhaustion_to_depth_4() public {
+    /// Adapters V2 and V4 themselves revert for every chain up to d = 4 instead of answering `false`.
+    function test_adapters_v2_and_v4_revert_on_exhaustion_to_depth_4() public {
         (address[7] memory t, string[7] memory label) = _chains();
         (bytes32[] memory c, bytes memory o, bytes memory p) = _solo();
         bytes memory call;
@@ -184,6 +203,10 @@ contract OutOfGasClassificationTest is ProofCoreBase {
             (bool ok, bytes memory ret) = address(adapterV2).staticcall{gas: PROBE_ALLOWANCE}(call);
             assertFalse(ok, label[i]);
             assertEq(bytes4(ret), Halo2EzklAdapterV2.TargetGasExhausted.selector, label[i]);
+            call = abi.encodeCall(IProofAdapter.verify, (t[i], bytes32(0), OUTPUT_SIZE, c, o, p));
+            (ok, ret) = address(adapterV4).staticcall{gas: PROBE_ALLOWANCE}(call);
+            assertFalse(ok, label[i]);
+            assertEq(bytes4(ret), Halo2EzklAdapterV4.TargetGasExhausted.selector, label[i]);
         }
     }
 
@@ -191,8 +214,8 @@ contract OutOfGasClassificationTest is ProofCoreBase {
     /// depth that must not be registered, and the reason for that rule.
     function test_depth_5_reads_as_a_rejection_which_is_why_it_must_not_be_registered() public {
         (address[7] memory t,) = _chains();
-        _assertStatus(_checkTarget(address(adapter), t[6]), ProofStatus.Invalid);
-        _assertStatus(_checkTarget(address(adapterV2), t[6]), ProofStatus.Invalid);
+        _assertStatus(_checkTarget(address(answersFalse), t[6]), ProofStatus.Invalid);
+        _assertStatus(_checkTarget(address(adapterV4), t[6]), ProofStatus.Invalid);
     }
 
     // ── The 1/16 boundary ───────────────────────────────────────────────────────────────────────
@@ -206,9 +229,9 @@ contract OutOfGasClassificationTest is ProofCoreBase {
         (bytes32[] memory c, bytes memory o, bytes memory p) = _solo();
         uint256 flip;
         for (uint256 keep = line - 2_000; keep <= line + 2_000; keep += 25) {
-            VerifierEntry memory e =
-                _entry(address(new LeaveGasAdapter(keep)), address(0), 1, OUTPUT_SIZE, allowance, 0);
-            ProofStatus s = _check(registry.register(e), e, c, o, p);
+            address leave = address(new LeaveGasAdapter(keep));
+            (VerifierEntry memory e, bytes32 id) = _register(leave, address(0), 1, OUTPUT_SIZE, allowance, 0);
+            ProofStatus s = _check(id, e, leave, address(0), allowance, c, o, p);
             if (flip == 0) {
                 if (s == ProofStatus.Invalid) flip = keep;
                 else _assertStatus(s, ProofStatus.Unverifiable);
@@ -255,60 +278,73 @@ contract OutOfGasClassificationTest is ProofCoreBase {
 
     // ── The real verifiers ──────────────────────────────────────────────────────────────────────
 
-    /// The deployed entries, checked by this version of the check: valid stays Valid, an early
-    /// rejection stays Invalid, but a rejection at the final pairing leaves less than 1/16 of the
-    /// allowance and reads as Unverifiable. Fail-safe; the entries sized below answer Invalid.
-    function test_deployed_entries_report_a_final_pairing_rejection_as_unverifiable() public view {
+    /// Entries sized as v3.0's were (600,000 and 660,000), behind adapter V4: valid stays Valid, an
+    /// early rejection stays Invalid, but a rejection at the final pairing leaves less than 1/16 of
+    /// the gas and reads as Unverifiable. Fail-safe; the entries sized below answer Invalid. (The
+    /// v3.0 entries themselves name the v3.0 adapter, which this check can no longer call.)
+    function test_entries_sized_as_v30s_report_a_final_pairing_rejection_as_unverifiable() public {
         (bytes32[] memory c, bytes memory o, bytes memory p) = _solo();
-        _assertStatus(_check(soloIdV1, soloEntryV1, c, o, p), ProofStatus.Valid);
+        (VerifierEntry memory e, bytes32 id) =
+            _register(address(adapterV4), SOLO, 1, OUTPUT_SIZE, SOLO_VERIFY_GAS, SOLO_VK_HASH);
+        _assertStatus(_check(id, e, address(adapterV4), SOLO, SOLO_VERIFY_GAS, c, o, p), ProofStatus.Valid);
         bytes memory wrong = bytes.concat(o);
         _setWord(wrong, 9, _word(wrong, 9) + 1);
-        _assertStatus(_check(soloIdV1, soloEntryV1, c, wrong, p), ProofStatus.Unverifiable);
+        _assertStatus(_check(id, e, address(adapterV4), SOLO, SOLO_VERIFY_GAS, c, wrong, p), ProofStatus.Unverifiable);
         bytes memory flipped = bytes.concat(p);
         flipped[7] = bytes1(uint8(flipped[7]) ^ 0x80);
-        _assertStatus(_check(soloIdV1, soloEntryV1, c, o, flipped), ProofStatus.Invalid);
+        _assertStatus(_check(id, e, address(adapterV4), SOLO, SOLO_VERIFY_GAS, c, o, flipped), ProofStatus.Invalid);
 
         (c, o, p) = _k8();
-        _assertStatus(_check(k8IdV1, k8EntryV1, c, o, p), ProofStatus.Valid);
+        (e, id) = _register(address(adapterV4), K8, 8, OUTPUT_SIZE, K8_VERIFY_GAS, K8_VK_HASH);
+        _assertStatus(_check(id, e, address(adapterV4), K8, K8_VERIFY_GAS, c, o, p), ProofStatus.Valid);
         wrong = bytes.concat(o);
         _setWord(wrong, wrong.length / 32 - 1, _word(wrong, wrong.length / 32 - 1) + 1);
-        _assertStatus(_check(k8IdV1, k8EntryV1, c, wrong, p), ProofStatus.Unverifiable);
+        _assertStatus(_check(id, e, address(adapterV4), K8, K8_VERIFY_GAS, c, wrong, p), ProofStatus.Unverifiable);
         flipped = bytes.concat(p);
         flipped[7] = bytes1(uint8(flipped[7]) ^ 0x80);
-        _assertStatus(_check(k8IdV1, k8EntryV1, c, o, flipped), ProofStatus.Invalid);
+        _assertStatus(_check(id, e, address(adapterV4), K8, K8_VERIFY_GAS, c, o, flipped), ProofStatus.Invalid);
     }
 
     function test_new_entries_report_every_real_rejection_as_invalid() public view {
         (bytes32[] memory c, bytes memory o, bytes memory p) = _solo();
-        _assertStatus(_check(soloId, soloEntry, c, o, p), ProofStatus.Valid);
+        _assertStatus(
+            _check(soloId, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, c, o, p), ProofStatus.Valid
+        );
         bytes memory wrong = bytes.concat(o);
         _setWord(wrong, 9, _word(wrong, 9) + 1);
-        _assertStatus(_check(soloId, soloEntry, c, wrong, p), ProofStatus.Invalid);
+        _assertStatus(
+            _check(soloId, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, c, wrong, p), ProofStatus.Invalid
+        );
         bytes memory flipped = bytes.concat(p);
         flipped[7] = bytes1(uint8(flipped[7]) ^ 0x80);
-        _assertStatus(_check(soloId, soloEntry, c, o, flipped), ProofStatus.Invalid);
+        _assertStatus(
+            _check(soloId, soloEntry, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, c, o, flipped), ProofStatus.Invalid
+        );
 
         (c, o, p) = _k8();
-        _assertStatus(_check(k8Id, k8Entry, c, o, p), ProofStatus.Valid);
+        _assertStatus(_check(k8Id, k8Entry, address(adapterV4), K8, K8_VERIFY_GAS_V2, c, o, p), ProofStatus.Valid);
         wrong = bytes.concat(o);
         _setWord(wrong, wrong.length / 32 - 1, _word(wrong, wrong.length / 32 - 1) + 1);
-        _assertStatus(_check(k8Id, k8Entry, c, wrong, p), ProofStatus.Invalid);
+        _assertStatus(_check(k8Id, k8Entry, address(adapterV4), K8, K8_VERIFY_GAS_V2, c, wrong, p), ProofStatus.Invalid);
         flipped = bytes.concat(p);
         flipped[7] = bytes1(uint8(flipped[7]) ^ 0x80);
-        _assertStatus(_check(k8Id, k8Entry, c, o, flipped), ProofStatus.Invalid);
+        _assertStatus(
+            _check(k8Id, k8Entry, address(adapterV4), K8, K8_VERIFY_GAS_V2, c, o, flipped), ProofStatus.Invalid
+        );
     }
 
-    /// The real solo verifier with a valid proof and an allowance too small for it, through both
-    /// adapters: whatever the shortfall, the check never answers Invalid. This is the known issue
+    /// The real solo verifier with a valid proof and an allowance too small for it, behind an
+    /// adapter that answers `false` and behind adapter V4: whatever the shortfall, the check never
+    /// answers Invalid. This is the known issue
     /// itself: before this version, every one of these read as Invalid.
     function test_a_valid_proof_short_of_its_allowance_is_never_invalid() public {
         (bytes32[] memory c, bytes memory o, bytes memory p) = _solo();
         uint256 n;
         for (uint32 a = 300_000; a < 585_000; a += 7_500) {
             for (uint256 k = 0; k < 2; k++) {
-                address ad = k == 0 ? address(adapter) : address(adapterV2);
-                VerifierEntry memory e = _entry(ad, SOLO, 1, OUTPUT_SIZE, a, SOLO_VK_HASH);
-                ProofStatus s = _check(registry.register(e), e, c, o, p);
+                address ad = k == 0 ? address(answersFalse) : address(adapterV4);
+                (VerifierEntry memory e, bytes32 id) = _register(ad, SOLO, 1, OUTPUT_SIZE, a, SOLO_VK_HASH);
+                ProofStatus s = _check(id, e, ad, SOLO, a, c, o, p);
                 assertTrue(s != ProofStatus.Invalid, "a valid proof read as Invalid");
                 if (s == ProofStatus.Unverifiable) n++;
             }

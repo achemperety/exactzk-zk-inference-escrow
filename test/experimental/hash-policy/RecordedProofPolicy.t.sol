@@ -10,6 +10,8 @@ import {PolicyStatus} from "../../../src/ICapturePolicyStatus.sol";
 import {PolicyCaptureOperator} from "../../../src/PolicyCaptureOperator.sol";
 import {ProofCheck, ProofStatus} from "../../../src/ProofCheck.sol";
 import {RecordedProofPolicy} from "./RecordedProofPolicy.sol";
+import {Halo2EzklAdapterV4} from "../../../src/Halo2EzklAdapterV4.sol";
+import {AlwaysTrueAdapter} from "../../mocks/Mocks.sol";
 
 interface IEscrowStoresR {
     function getTokenStore(address operator) external view returns (address);
@@ -116,7 +118,11 @@ contract RecordedProofPolicyTest is RecordedProofPolicyBase {
         _authorizeHold(p);
         bytes memory bad = _flip(proof, 100);
         vm.prank(stranger);
-        assertEq(uint8(rpol.recordCheck(soloId, commitment, output, bad)), uint8(ProofStatus.Invalid), "invalid");
+        assertEq(
+            uint8(rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, bad)),
+            uint8(ProofStatus.Invalid),
+            "invalid"
+        );
         bytes memory badData = _hashData(serverAuthorizer, commitment, output, bad);
         assertEq(_status(p, badData), PolicyStatus.PROOF_INVALID, "recorded invalid");
         _expectRefused(PolicyStatus.PROOF_INVALID);
@@ -124,7 +130,11 @@ contract RecordedProofPolicyTest is RecordedProofPolicyBase {
         _assertHeld(p);
 
         // The record is the tampered proof's own; the real proof is checked and captures.
-        assertEq(uint8(rpol.recordCheck(soloId, commitment, output, proof)), uint8(ProofStatus.Valid), "valid");
+        assertEq(
+            uint8(rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof)),
+            uint8(ProofStatus.Valid),
+            "valid"
+        );
         rop.captureWithPolicy(p, _goodData(serverAuthorizer));
         assertEq(token.balanceOf(receiver), AMOUNT, "captured");
     }
@@ -137,21 +147,74 @@ contract RecordedProofPolicyTest is RecordedProofPolicyBase {
         // The verifier's code is not the registered code: nothing can be decided, nothing is stored.
         vm.etch(SOLO, FixturesK8.verifierBytecode());
         vm.recordLogs();
-        assertEq(uint8(rpol.recordCheck(soloId, commitment, output, proof)), uint8(ProofStatus.Unverifiable), "u");
+        assertEq(
+            uint8(rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof)),
+            uint8(ProofStatus.Unverifiable),
+            "u"
+        );
         assertEq(vm.getRecordedLogs().length, 0, "no event");
         assertEq(rpol.recorded(key), 0, "nothing recorded");
         assertEq(_status(p, _goodData(serverAuthorizer)), PolicyStatus.VERIFIER_UNAVAILABLE, "still unchecked");
 
         // An unknown verifier id: the same.
         assertEq(
-            uint8(rpol.recordCheck(keccak256("unknown"), commitment, output, proof)),
+            uint8(
+                rpol.recordCheck(
+                    keccak256("unknown"), address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof
+                )
+            ),
             uint8(ProofStatus.Unverifiable),
             "unknown id"
         );
 
         // The registered code is back: the same proof is presented again and settles.
         vm.etch(SOLO, Fixtures.verifierBytecode());
-        assertEq(uint8(rpol.recordCheck(soloId, commitment, output, proof)), uint8(ProofStatus.Valid), "valid now");
+        assertEq(
+            uint8(rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof)),
+            uint8(ProofStatus.Valid),
+            "valid now"
+        );
+        rop.captureWithPolicy(p, _goodData(serverAuthorizer));
+        assertEq(token.balanceOf(receiver), AMOUNT, "captured");
+    }
+
+    /// The key holds no address and no gas. A presenter's poor choice (copies without the registered
+    /// code, gas below the floor) records nothing, and anyone presents the same bytes again with a
+    /// live copy of its own and more gas.
+    function test_the_choice_of_copies_and_gas_cannot_spoil_a_record() public {
+        IAuthCaptureEscrow.PaymentInfo memory p = _payment();
+        _authorizeHold(p);
+        bytes32 key = _goodKey();
+
+        address yes = address(new AlwaysTrueAdapter());
+        assertEq(
+            uint8(rpol.recordCheck(soloId, yes, SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof)),
+            uint8(ProofStatus.Unverifiable),
+            "not a copy"
+        );
+        assertEq(
+            uint8(
+                rpol.recordCheck(
+                    soloId, address(adapterV4), makeAddr("gone"), SOLO_VERIFY_GAS_V2, commitment, output, proof
+                )
+            ),
+            uint8(ProofStatus.Unverifiable),
+            "no code"
+        );
+        vm.expectRevert(
+            abi.encodeWithSelector(ProofCheck.GasBelowMinimum.selector, SOLO_VERIFY_GAS_V2, SOLO_VERIFY_GAS_V2 - 1)
+        );
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2 - 1, commitment, output, proof);
+        assertEq(rpol.recorded(key), 0, "nothing recorded");
+
+        address adapterCopy = address(new Halo2EzklAdapterV4());
+        address soloCopy = _copy(SOLO.code);
+        vm.prank(makeAddr("anyone"));
+        assertEq(
+            uint8(rpol.recordCheck(soloId, adapterCopy, soloCopy, 1_500_000, commitment, output, proof)),
+            uint8(ProofStatus.Valid),
+            "recorded with other copies and more gas"
+        );
         rop.captureWithPolicy(p, _goodData(serverAuthorizer));
         assertEq(token.balanceOf(receiver), AMOUNT, "captured");
     }
@@ -165,7 +228,7 @@ contract RecordedProofPolicyTest is RecordedProofPolicyBase {
         vm.expectEmit(address(rpol));
         emit RecordedProofPolicy.CheckRecorded(key, soloId, commitment, true, output);
         vm.prank(stranger);
-        rpol.recordCheck(soloId, commitment, output, proof);
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof);
         assertEq(rpol.recorded(key), 1, "recorded valid");
         assertEq(_status(p, _goodData(serverAuthorizer)), PolicyStatus.AUTHORIZED, "authorized");
         vm.prank(relayer);
@@ -177,7 +240,7 @@ contract RecordedProofPolicyTest is RecordedProofPolicyBase {
     /// A valid record is about one commitment. A payment whose salt binds another commitment is not
     /// opened by it, even with the same proof hash.
     function test_a_valid_record_for_another_commitment_does_not_open_this_payment() public {
-        rpol.recordCheck(soloId, commitment, output, proof);
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof);
         bytes32 other = keccak256("another input commitment");
         IAuthCaptureEscrow.PaymentInfo memory p = _payment(serverAuthorizer, other);
         _authorizeHold(p);
@@ -189,7 +252,7 @@ contract RecordedProofPolicyTest is RecordedProofPolicyBase {
     }
 
     function test_terms_the_payer_did_not_sign_are_denied_even_with_a_valid_record() public {
-        rpol.recordCheck(soloId, commitment, output, proof);
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof);
         IAuthCaptureEscrow.PaymentInfo memory p = _payment();
         _authorizeHold(p);
         bytes memory wrongAuthorizer = _goodData(makeAddr("another authorizer"));
@@ -200,7 +263,7 @@ contract RecordedProofPolicyTest is RecordedProofPolicyBase {
     }
 
     function test_a_salt_bound_to_another_policy_is_denied() public {
-        rpol.recordCheck(soloId, commitment, output, proof);
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof);
         address otherPolicy = makeAddr("another policy");
         IAuthCaptureEscrow.PaymentInfo memory p =
             _paymentWithSalt(rpol.boundSalt(serverAuthorizer, otherPolicy, soloId, commitment));
@@ -220,19 +283,27 @@ contract RecordedProofPolicyTest is RecordedProofPolicyBase {
 
     function test_a_record_never_changes() public {
         bytes memory bad = _flip(proof, 100);
-        rpol.recordCheck(soloId, commitment, output, proof);
-        rpol.recordCheck(soloId, commitment, output, bad);
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof);
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, bad);
         // Even with the verifier's code gone, a stored result is returned as stored, and no event.
         vm.etch(SOLO, FixturesK8.verifierBytecode());
         vm.recordLogs();
-        assertEq(uint8(rpol.recordCheck(soloId, commitment, output, proof)), uint8(ProofStatus.Valid), "valid");
-        assertEq(uint8(rpol.recordCheck(soloId, commitment, output, bad)), uint8(ProofStatus.Invalid), "invalid");
+        assertEq(
+            uint8(rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof)),
+            uint8(ProofStatus.Valid),
+            "valid"
+        );
+        assertEq(
+            uint8(rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, bad)),
+            uint8(ProofStatus.Invalid),
+            "invalid"
+        );
         assertEq(vm.getRecordedLogs().length, 0, "no event");
     }
 
     function test_too_little_gas_reverts_and_records_nothing() public {
         vm.expectPartialRevert(ProofCheck.InsufficientGasForVerifier.selector);
-        rpol.recordCheck{gas: 400_000}(soloId, commitment, output, proof);
+        rpol.recordCheck{gas: 400_000}(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof);
         assertEq(rpol.recorded(_goodKey()), 0, "nothing recorded");
     }
 }
@@ -257,7 +328,7 @@ abstract contract RecordedProofPolicyGasBase is RecordedProofPolicyBase, GasMete
         _fund(payer, 90 * AMOUNT);
         IAuthCaptureEscrow.PaymentInfo memory p0 = _payment(_auth(1), commitment);
         _authorizeHold(p0);
-        rpol.recordCheck(soloId, commitment, output, proof);
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof);
         rop.captureWithPolicy(p0, _goodData(_auth(1)));
         _authorizeHold(_payment(_auth(2), commitment)); // another hold stays in the store
         toCapture = _payment(_auth(11), commitment);
@@ -278,7 +349,7 @@ abstract contract RecordedProofPolicyGasBase is RecordedProofPolicyBase, GasMete
             COLLECTOR,
             TOKEN,
             address(registry),
-            address(adapter),
+            address(adapterV4),
             SOLO,
             payer,
             receiver,
@@ -290,7 +361,13 @@ abstract contract RecordedProofPolicyGasBase is RecordedProofPolicyBase, GasMete
 
     function _twoSteps() internal returns (TxGas memory rec, TxGas memory cap) {
         rec = _measure(
-            relayer, address(rpol), abi.encodeCall(rpol.recordCheck, (soloId, commitment, output, proof)), _cold()
+            relayer,
+            address(rpol),
+            abi.encodeCall(
+                rpol.recordCheck,
+                (soloId, address(adapterV4), SOLO, uint256(SOLO_VERIFY_GAS_V2), commitment, output, proof)
+            ),
+            _cold()
         );
         assertEq(rpol.recorded(_goodKey()), 1, "the measured call recorded");
         cap = _measure(
@@ -311,8 +388,8 @@ contract RecordedProofPolicyGasTest is RecordedProofPolicyGasBase {
         _log("recordCheck, a fresh record", rec);
         _log("captureWithPolicy, hash-only policyData, steady", cap);
         emit log_named_uint("recordCheck + captureWithPolicy", rec.total + cap.total);
-        assertLe(rec.total, 728_200, "pin: measured 727,888");
-        assertLe(cap.total, 74_600, "pin: measured 74,270");
+        assertLe(rec.total, 727_300, "pin: measured 727,040");
+        assertLe(cap.total, 74_500, "pin: measured 74,270");
     }
 }
 
