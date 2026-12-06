@@ -1,331 +1,529 @@
 {
-  "network": "Base Sepolia",
-  "chainId": 84532,
-  "checked": "2026-11-26",
-  "summary": "All nine contracts are verified on Blockscout and on Sourcify at the best level either allows. Both report a partial match ('partially verified' on Blockscout, 'match' on Sourcify) and none can report a full or exact one: the seven project contracts are compiled without CBOR metadata (foundry.toml: bytecode_hash none, cbor_metadata false), so there is no metadata hash to match; the two verifiers are EZKL's generated runtime bytes deployed behind an 11-byte copy prefix (script/DeployBaseSepolia.s.sol, RAW_RUNTIME_PREFIX), so only their runtime code can match, and their metadata hash comes from EZKL's own build, whose source paths are not recorded. No contract was redeployed.",
-  "verifiers": "On 2026-11-26 Blockscout's own verifier refused both verifiers (standard JSON input, solc 0.8.20, optimizer 1 run: 'Fail - Unable to verify'), because it matches the creation input, which is the copy prefix followed by the runtime, not compiled creation code. Locally, that compilation's runtime code equals the on-chain code of both verifiers once the CBOR metadata is removed (17,992 and 17,990 bytes). Blockscout's Sourcify method then imported Sourcify's runtime match for both.",
-  "contracts": {
-    "VerifierRegistry": {
-      "address": "0xc754b4d635a1f4C67Bb09156aE078f648ae06cF1",
-      "blockscout": {
-        "status": "partially verified",
-        "via": [
-          "eth-bytecode-db",
-          "Verifier Alliance"
-        ],
-        "verifiedAt": "2026-11-24T18:24:49Z",
-        "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-        "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
-        "lookup": "https://base-sepolia.blockscout.com/address/0xc754b4d635a1f4C67Bb09156aE078f648ae06cF1?tab=contract"
-      },
-      "sourcify": {
-        "match": "match",
-        "creationMatch": "match",
-        "runtimeMatch": "match",
-        "verifiedAt": "2026-11-24T18:21:09Z",
-        "lookup": "https://sourcify.dev/server/v2/contract/84532/0xc754b4d635a1f4C67Bb09156aE078f648ae06cF1"
-      }
-    },
-    "Halo2EzklAdapter": {
-      "address": "0x070d8A6485ea5a813E949FeB57BCE9b2d35a64a5",
-      "blockscout": {
-        "status": "partially verified",
-        "via": [
-          "eth-bytecode-db",
-          "Verifier Alliance"
-        ],
-        "verifiedAt": "2026-11-24T18:30:49Z",
-        "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-        "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
-        "lookup": "https://base-sepolia.blockscout.com/address/0x070d8A6485ea5a813E949FeB57BCE9b2d35a64a5?tab=contract"
-      },
-      "sourcify": {
-        "match": "match",
-        "creationMatch": "match",
-        "runtimeMatch": "match",
-        "verifiedAt": "2026-11-24T18:22:50Z",
-        "lookup": "https://sourcify.dev/server/v2/contract/84532/0x070d8A6485ea5a813E949FeB57BCE9b2d35a64a5"
-      }
-    },
-    "soloVerifier": {
-      "address": "0x86e3aED8A2c3f12b5CF87CD473212483c7229632",
-      "blockscout": {
-        "status": "partially verified",
-        "via": [
-          "Sourcify import"
-        ],
-        "verifiedAt": "2026-11-26T18:39:12Z",
-        "compiler": "solc 0.8.20+commit.a1b79de6, optimizer 1 runs, evmVersion shanghai",
-        "sources": "circuits/spike-mlp/run_t3_k5_nonces/Halo2Verifier.sol, byte for byte",
-        "lookup": "https://base-sepolia.blockscout.com/address/0x86e3aED8A2c3f12b5CF87CD473212483c7229632?tab=contract",
-        "refused": "standard JSON input on 2026-11-26: Fail - Unable to verify (creation input is the copy prefix and runtime)"
-      },
-      "sourcify": {
-        "match": "match",
-        "creationMatch": null,
-        "runtimeMatch": "match",
-        "verifiedAt": "2026-11-24T18:31:54Z",
-        "lookup": "https://sourcify.dev/server/v2/contract/84532/0x86e3aED8A2c3f12b5CF87CD473212483c7229632"
-      }
-    },
-    "k8Verifier": {
-      "address": "0x6430e833F537Ddd1cF476E976EC9e7e0ef7238e1",
-      "blockscout": {
-        "status": "partially verified",
-        "via": [
-          "Sourcify import"
-        ],
-        "verifiedAt": "2026-11-26T18:39:25Z",
-        "compiler": "solc 0.8.20+commit.a1b79de6, optimizer 1 runs, evmVersion shanghai",
-        "sources": "circuits/spike-mlp/run_mnist_mw_k8/Halo2Verifier_k8.sol, byte for byte",
-        "lookup": "https://base-sepolia.blockscout.com/address/0x6430e833F537Ddd1cF476E976EC9e7e0ef7238e1?tab=contract",
-        "refused": "standard JSON input on 2026-11-26: Fail - Unable to verify (creation input is the copy prefix and runtime)"
-      },
-      "sourcify": {
-        "match": "match",
-        "creationMatch": null,
-        "runtimeMatch": "match",
-        "verifiedAt": "2026-11-24T18:32:12Z",
-        "lookup": "https://sourcify.dev/server/v2/contract/84532/0x6430e833F537Ddd1cF476E976EC9e7e0ef7238e1"
-      }
-    },
-    "SoloSettlement": {
-      "address": "0x0934cC0B3Fef6d8f9F8f87f40aFCfF59f668c729",
-      "blockscout": {
-        "status": "partially verified",
-        "via": [
-          "eth-bytecode-db",
-          "Verifier Alliance"
-        ],
-        "verifiedAt": "2026-11-24T18:30:58Z",
-        "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-        "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
-        "lookup": "https://base-sepolia.blockscout.com/address/0x0934cC0B3Fef6d8f9F8f87f40aFCfF59f668c729?tab=contract"
-      },
-      "sourcify": {
-        "match": "match",
-        "creationMatch": "match",
-        "runtimeMatch": "match",
-        "verifiedAt": "2026-11-24T18:23:10Z",
-        "lookup": "https://sourcify.dev/server/v2/contract/84532/0x0934cC0B3Fef6d8f9F8f87f40aFCfF59f668c729"
-      }
-    },
-    "ChannelSettlement": {
-      "address": "0x93e8E5745dB6eAb0eAC16FF2Dbfdd78A0C55c56B",
-      "blockscout": {
-        "status": "partially verified",
-        "via": [
-          "eth-bytecode-db",
-          "Verifier Alliance"
-        ],
-        "verifiedAt": "2026-11-24T18:31:01Z",
-        "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-        "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
-        "lookup": "https://base-sepolia.blockscout.com/address/0x93e8E5745dB6eAb0eAC16FF2Dbfdd78A0C55c56B?tab=contract"
-      },
-      "sourcify": {
-        "match": "match",
-        "creationMatch": "match",
-        "runtimeMatch": "match",
-        "verifiedAt": "2026-11-24T18:23:28Z",
-        "lookup": "https://sourcify.dev/server/v2/contract/84532/0x93e8E5745dB6eAb0eAC16FF2Dbfdd78A0C55c56B"
-      }
-    },
-    "ProofEvaluator8183": {
-      "address": "0x92B1Ff082EaDCda56eE82408695429820687de39",
-      "blockscout": {
-        "status": "partially verified",
-        "via": [
-          "eth-bytecode-db",
-          "Verifier Alliance"
-        ],
-        "verifiedAt": "2026-11-24T18:31:05Z",
-        "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-        "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
-        "lookup": "https://base-sepolia.blockscout.com/address/0x92B1Ff082EaDCda56eE82408695429820687de39?tab=contract"
-      },
-      "sourcify": {
-        "match": "match",
-        "creationMatch": "match",
-        "runtimeMatch": "match",
-        "verifiedAt": "2026-11-24T18:23:45Z",
-        "lookup": "https://sourcify.dev/server/v2/contract/84532/0x92B1Ff082EaDCda56eE82408695429820687de39",
-        "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague, no CBOR metadata"
-      },
-      "sourcesAgainstThisRepository": "all 14 equal to tag v3.0.0-testnet; at main fd1ce61, 13 equal and src/ProofCheck.sol differs by checkOneInMemory, which the evaluator does not use",
-      "runtimeAgainstThisRepository": "the main build equals the on-chain runtime code outside its 2 immutable slots, which hold the registry address"
-    },
-    "ProofValidator8004": {
-      "address": "0x493EC45c1bE94152D73757f489a4467E7DCf882A",
-      "blockscout": {
-        "status": "partially verified",
-        "via": [
-          "eth-bytecode-db",
-          "Verifier Alliance"
-        ],
-        "verifiedAt": "2026-11-24T18:31:09Z",
-        "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-        "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
-        "lookup": "https://base-sepolia.blockscout.com/address/0x493EC45c1bE94152D73757f489a4467E7DCf882A?tab=contract"
-      },
-      "sourcify": {
-        "match": "match",
-        "creationMatch": "match",
-        "runtimeMatch": "match",
-        "verifiedAt": "2026-11-24T18:24:02Z",
-        "lookup": "https://sourcify.dev/server/v2/contract/84532/0x493EC45c1bE94152D73757f489a4467E7DCf882A"
-      }
-    },
-    "AuthCaptureProofOperator": {
-      "address": "0x039e3fFd1778bb91be2961b09999FDf58EcF68Ab",
-      "blockscout": {
-        "status": "partially verified",
-        "via": [
-          "eth-bytecode-db",
-          "Verifier Alliance"
-        ],
-        "verifiedAt": "2026-11-24T18:31:12Z",
-        "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-        "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
-        "lookup": "https://base-sepolia.blockscout.com/address/0x039e3fFd1778bb91be2961b09999FDf58EcF68Ab?tab=contract"
-      },
-      "sourcify": {
-        "match": "match",
-        "creationMatch": "match",
-        "runtimeMatch": "match",
-        "verifiedAt": "2026-11-24T18:24:20Z",
-        "lookup": "https://sourcify.dev/server/v2/contract/84532/0x039e3fFd1778bb91be2961b09999FDf58EcF68Ab"
-      }
-    }
+ "network": "Base Sepolia",
+ "chainId": 84532,
+ "checked": "2026-11-26",
+ "summary": "All nine contracts are verified on Blockscout and on Sourcify at the best level either allows. Both report a partial match ('partially verified' on Blockscout, 'match' on Sourcify) and none can report a full or exact one: the seven project contracts are compiled without CBOR metadata (foundry.toml: bytecode_hash none, cbor_metadata false), so there is no metadata hash to match; the two verifiers are EZKL's generated runtime bytes deployed behind an 11-byte copy prefix (script/DeployBaseSepolia.s.sol, RAW_RUNTIME_PREFIX), so only their runtime code can match, and their metadata hash comes from EZKL's own build, whose source paths are not recorded. No contract was redeployed.",
+ "verifiers": "On 2026-11-26 Blockscout's own verifier refused both verifiers (standard JSON input, solc 0.8.20, optimizer 1 run: 'Fail - Unable to verify'), because it matches the creation input, which is the copy prefix followed by the runtime, not compiled creation code. Locally, that compilation's runtime code equals the on-chain code of both verifiers once the CBOR metadata is removed (17,992 and 17,990 bytes). Blockscout's Sourcify method then imported Sourcify's runtime match for both.",
+ "contracts": {
+  "VerifierRegistry": {
+   "address": "0xc754b4d635a1f4C67Bb09156aE078f648ae06cF1",
+   "blockscout": {
+    "status": "partially verified",
+    "via": [
+     "eth-bytecode-db",
+     "Verifier Alliance"
+    ],
+    "verifiedAt": "2026-11-24T18:24:49Z",
+    "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+    "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
+    "lookup": "https://base-sepolia.blockscout.com/address/0xc754b4d635a1f4C67Bb09156aE078f648ae06cF1?tab=contract"
+   },
+   "sourcify": {
+    "match": "match",
+    "creationMatch": "match",
+    "runtimeMatch": "match",
+    "verifiedAt": "2026-11-24T18:21:09Z",
+    "lookup": "https://sourcify.dev/server/v2/contract/84532/0xc754b4d635a1f4C67Bb09156aE078f648ae06cF1"
+   }
   },
-  "v3.1": {
-    "checked": "2026-12-02",
-    "deployment": "base-sepolia-v3.1.json",
-    "summary": "The six contracts v3.1 deployed are verified on both explorers at the same level as v3.0's: 'match' on Sourcify (creation and runtime), 'partially verified' on Blockscout, the ceiling for code built without CBOR metadata. The first five were submitted with forge verify-contract to Sourcify, then to Blockscout; Blockscout already listed four of them after the Sourcify submission and verified AuthCaptureProofOperator itself. ProofValidator8004, the second step, was submitted to Sourcify with forge verify-contract; Blockscout's own verifier refused it twice ('Fail - Unable to verify', through forge and through its standard-input endpoint), and its Sourcify method imported Sourcify's match. The registry and the two verifiers are v3.0's (above). The evmVersion is prague because solc 0.8.28 has no osaka target (foundry.toml).",
-    "contracts": {
-      "Halo2EzklAdapterV2": {
-        "address": "0x27B9c857d3a5C1c7C2Cd7ED2FCcFf49a738293Fa",
-        "blockscout": {
-          "status": "partially verified",
-          "via": [
-            "imported after the Sourcify verification"
-          ],
-          "verifiedAt": "2026-11-26T22:14:58Z",
-          "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-          "sources": "equal to this repository at e1beaa7 and the pinned submodules (2 files)",
-          "lookup": "https://base-sepolia.blockscout.com/address/0x27B9c857d3a5C1c7C2Cd7ED2FCcFf49a738293Fa?tab=contract"
-        },
-        "sourcify": {
-          "match": "match",
-          "creationMatch": "match",
-          "runtimeMatch": "match",
-          "verifiedAt": "2026-11-26T22:14:37Z",
-          "lookup": "https://sourcify.dev/server/v2/contract/84532/0x27B9c857d3a5C1c7C2Cd7ED2FCcFf49a738293Fa"
-        }
-      },
-      "SoloSettlement": {
-        "address": "0x124b0C1E720b11888aA3F346AAD313F18A91fd49",
-        "blockscout": {
-          "status": "partially verified",
-          "via": [
-            "imported after the Sourcify verification"
-          ],
-          "verifiedAt": "2026-11-26T22:15:13Z",
-          "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-          "sources": "equal to this repository at e1beaa7 and the pinned submodules (5 files)",
-          "lookup": "https://base-sepolia.blockscout.com/address/0x124b0C1E720b11888aA3F346AAD313F18A91fd49?tab=contract"
-        },
-        "sourcify": {
-          "match": "match",
-          "creationMatch": "match",
-          "runtimeMatch": "match",
-          "verifiedAt": "2026-11-26T22:15:00Z",
-          "lookup": "https://sourcify.dev/server/v2/contract/84532/0x124b0C1E720b11888aA3F346AAD313F18A91fd49"
-        }
-      },
-      "ChannelSettlement": {
-        "address": "0x3e5c4618b452b4b10B2dCe71B7566279C47c6326",
-        "blockscout": {
-          "status": "partially verified",
-          "via": [
-            "imported after the Sourcify verification"
-          ],
-          "verifiedAt": "2026-11-26T22:15:56Z",
-          "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-          "sources": "equal to this repository at e1beaa7 and the pinned submodules (13 files)",
-          "lookup": "https://base-sepolia.blockscout.com/address/0x3e5c4618b452b4b10B2dCe71B7566279C47c6326?tab=contract"
-        },
-        "sourcify": {
-          "match": "match",
-          "creationMatch": "match",
-          "runtimeMatch": "match",
-          "verifiedAt": "2026-11-26T22:15:19Z",
-          "lookup": "https://sourcify.dev/server/v2/contract/84532/0x3e5c4618b452b4b10B2dCe71B7566279C47c6326"
-        }
-      },
-      "ProofEvaluator8183": {
-        "address": "0x9a9eFa2F42Dd72e7C479ee8530BF5f9561033b99",
-        "blockscout": {
-          "status": "partially verified",
-          "via": [
-            "imported after the Sourcify verification"
-          ],
-          "verifiedAt": "2026-11-26T22:15:46Z",
-          "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-          "sources": "equal to this repository at e1beaa7 and the pinned submodules (14 files)",
-          "lookup": "https://base-sepolia.blockscout.com/address/0x9a9eFa2F42Dd72e7C479ee8530BF5f9561033b99?tab=contract"
-        },
-        "sourcify": {
-          "match": "match",
-          "creationMatch": "match",
-          "runtimeMatch": "match",
-          "verifiedAt": "2026-11-26T22:15:35Z",
-          "lookup": "https://sourcify.dev/server/v2/contract/84532/0x9a9eFa2F42Dd72e7C479ee8530BF5f9561033b99"
-        }
-      },
-      "ProofValidator8004": {
-        "address": "0x0131e8F5eC77e389C166c8957eedB33d12907f33",
-        "blockscout": {
-          "status": "partially verified",
-          "via": [
-            "Sourcify import"
-          ],
-          "verifiedAt": "2026-12-02T11:02:57Z",
-          "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague",
-          "sources": "equal to this repository at 5a06d6c (6 files)",
-          "lookup": "https://base-sepolia.blockscout.com/address/0x0131e8F5eC77e389C166c8957eedB33d12907f33?tab=contract",
-          "refused": "standard JSON input on 2026-12-02, through forge verify-contract and the standard-input endpoint: Fail - Unable to verify"
-        },
-        "sourcify": {
-          "match": "match",
-          "creationMatch": "match",
-          "runtimeMatch": "match",
-          "verifiedAt": "2026-12-02T10:56:48Z",
-          "lookup": "https://sourcify.dev/server/v2/contract/84532/0x0131e8F5eC77e389C166c8957eedB33d12907f33"
-        },
-        "runtimeAgainstThisRepository": "the creation input is 5a06d6c's build followed by the v3.1 registry and the ERC-8004 Validation Registry; the runtime code equals that build outside its 4 immutable slots, which hold those two addresses"
-      },
-      "AuthCaptureProofOperator": {
-        "address": "0x2a39F47F77c371e46744c6435f11E16FBD36B140",
-        "blockscout": {
-          "status": "partially verified",
-          "via": [
-            "eth-bytecode-db",
-            "Verifier Alliance"
-          ],
-          "verifiedAt": "2026-11-26T22:16:19Z",
-          "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
-          "sources": "equal to this repository at e1beaa7 and the pinned submodules (6 files)",
-          "lookup": "https://base-sepolia.blockscout.com/address/0x2a39F47F77c371e46744c6435f11E16FBD36B140?tab=contract"
-        },
-        "sourcify": {
-          "match": "match",
-          "creationMatch": "match",
-          "runtimeMatch": "match",
-          "verifiedAt": "2026-11-26T22:15:52Z",
-          "lookup": "https://sourcify.dev/server/v2/contract/84532/0x2a39F47F77c371e46744c6435f11E16FBD36B140"
-        }
-      }
-    }
+  "Halo2EzklAdapter": {
+   "address": "0x070d8A6485ea5a813E949FeB57BCE9b2d35a64a5",
+   "blockscout": {
+    "status": "partially verified",
+    "via": [
+     "eth-bytecode-db",
+     "Verifier Alliance"
+    ],
+    "verifiedAt": "2026-11-24T18:30:49Z",
+    "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+    "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
+    "lookup": "https://base-sepolia.blockscout.com/address/0x070d8A6485ea5a813E949FeB57BCE9b2d35a64a5?tab=contract"
+   },
+   "sourcify": {
+    "match": "match",
+    "creationMatch": "match",
+    "runtimeMatch": "match",
+    "verifiedAt": "2026-11-24T18:22:50Z",
+    "lookup": "https://sourcify.dev/server/v2/contract/84532/0x070d8A6485ea5a813E949FeB57BCE9b2d35a64a5"
+   }
+  },
+  "soloVerifier": {
+   "address": "0x86e3aED8A2c3f12b5CF87CD473212483c7229632",
+   "blockscout": {
+    "status": "partially verified",
+    "via": [
+     "Sourcify import"
+    ],
+    "verifiedAt": "2026-11-26T18:39:12Z",
+    "compiler": "solc 0.8.20+commit.a1b79de6, optimizer 1 runs, evmVersion shanghai",
+    "sources": "circuits/spike-mlp/run_t3_k5_nonces/Halo2Verifier.sol, byte for byte",
+    "lookup": "https://base-sepolia.blockscout.com/address/0x86e3aED8A2c3f12b5CF87CD473212483c7229632?tab=contract",
+    "refused": "standard JSON input on 2026-11-26: Fail - Unable to verify (creation input is the copy prefix and runtime)"
+   },
+   "sourcify": {
+    "match": "match",
+    "creationMatch": null,
+    "runtimeMatch": "match",
+    "verifiedAt": "2026-11-24T18:31:54Z",
+    "lookup": "https://sourcify.dev/server/v2/contract/84532/0x86e3aED8A2c3f12b5CF87CD473212483c7229632"
+   }
+  },
+  "k8Verifier": {
+   "address": "0x6430e833F537Ddd1cF476E976EC9e7e0ef7238e1",
+   "blockscout": {
+    "status": "partially verified",
+    "via": [
+     "Sourcify import"
+    ],
+    "verifiedAt": "2026-11-26T18:39:25Z",
+    "compiler": "solc 0.8.20+commit.a1b79de6, optimizer 1 runs, evmVersion shanghai",
+    "sources": "circuits/spike-mlp/run_mnist_mw_k8/Halo2Verifier_k8.sol, byte for byte",
+    "lookup": "https://base-sepolia.blockscout.com/address/0x6430e833F537Ddd1cF476E976EC9e7e0ef7238e1?tab=contract",
+    "refused": "standard JSON input on 2026-11-26: Fail - Unable to verify (creation input is the copy prefix and runtime)"
+   },
+   "sourcify": {
+    "match": "match",
+    "creationMatch": null,
+    "runtimeMatch": "match",
+    "verifiedAt": "2026-11-24T18:32:12Z",
+    "lookup": "https://sourcify.dev/server/v2/contract/84532/0x6430e833F537Ddd1cF476E976EC9e7e0ef7238e1"
+   }
+  },
+  "SoloSettlement": {
+   "address": "0x0934cC0B3Fef6d8f9F8f87f40aFCfF59f668c729",
+   "blockscout": {
+    "status": "partially verified",
+    "via": [
+     "eth-bytecode-db",
+     "Verifier Alliance"
+    ],
+    "verifiedAt": "2026-11-24T18:30:58Z",
+    "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+    "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
+    "lookup": "https://base-sepolia.blockscout.com/address/0x0934cC0B3Fef6d8f9F8f87f40aFCfF59f668c729?tab=contract"
+   },
+   "sourcify": {
+    "match": "match",
+    "creationMatch": "match",
+    "runtimeMatch": "match",
+    "verifiedAt": "2026-11-24T18:23:10Z",
+    "lookup": "https://sourcify.dev/server/v2/contract/84532/0x0934cC0B3Fef6d8f9F8f87f40aFCfF59f668c729"
+   }
+  },
+  "ChannelSettlement": {
+   "address": "0x93e8E5745dB6eAb0eAC16FF2Dbfdd78A0C55c56B",
+   "blockscout": {
+    "status": "partially verified",
+    "via": [
+     "eth-bytecode-db",
+     "Verifier Alliance"
+    ],
+    "verifiedAt": "2026-11-24T18:31:01Z",
+    "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+    "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
+    "lookup": "https://base-sepolia.blockscout.com/address/0x93e8E5745dB6eAb0eAC16FF2Dbfdd78A0C55c56B?tab=contract"
+   },
+   "sourcify": {
+    "match": "match",
+    "creationMatch": "match",
+    "runtimeMatch": "match",
+    "verifiedAt": "2026-11-24T18:23:28Z",
+    "lookup": "https://sourcify.dev/server/v2/contract/84532/0x93e8E5745dB6eAb0eAC16FF2Dbfdd78A0C55c56B"
+   }
+  },
+  "ProofEvaluator8183": {
+   "address": "0x92B1Ff082EaDCda56eE82408695429820687de39",
+   "blockscout": {
+    "status": "partially verified",
+    "via": [
+     "eth-bytecode-db",
+     "Verifier Alliance"
+    ],
+    "verifiedAt": "2026-11-24T18:31:05Z",
+    "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+    "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
+    "lookup": "https://base-sepolia.blockscout.com/address/0x92B1Ff082EaDCda56eE82408695429820687de39?tab=contract"
+   },
+   "sourcify": {
+    "match": "match",
+    "creationMatch": "match",
+    "runtimeMatch": "match",
+    "verifiedAt": "2026-11-24T18:23:45Z",
+    "lookup": "https://sourcify.dev/server/v2/contract/84532/0x92B1Ff082EaDCda56eE82408695429820687de39",
+    "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague, no CBOR metadata"
+   },
+   "sourcesAgainstThisRepository": "all 14 equal to tag v3.0.0-testnet; at main fd1ce61, 13 equal and src/ProofCheck.sol differs by checkOneInMemory, which the evaluator does not use",
+   "runtimeAgainstThisRepository": "the main build equals the on-chain runtime code outside its 2 immutable slots, which hold the registry address"
+  },
+  "ProofValidator8004": {
+   "address": "0x493EC45c1bE94152D73757f489a4467E7DCf882A",
+   "blockscout": {
+    "status": "partially verified",
+    "via": [
+     "eth-bytecode-db",
+     "Verifier Alliance"
+    ],
+    "verifiedAt": "2026-11-24T18:31:09Z",
+    "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+    "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
+    "lookup": "https://base-sepolia.blockscout.com/address/0x493EC45c1bE94152D73757f489a4467E7DCf882A?tab=contract"
+   },
+   "sourcify": {
+    "match": "match",
+    "creationMatch": "match",
+    "runtimeMatch": "match",
+    "verifiedAt": "2026-11-24T18:24:02Z",
+    "lookup": "https://sourcify.dev/server/v2/contract/84532/0x493EC45c1bE94152D73757f489a4467E7DCf882A"
+   }
+  },
+  "AuthCaptureProofOperator": {
+   "address": "0x039e3fFd1778bb91be2961b09999FDf58EcF68Ab",
+   "blockscout": {
+    "status": "partially verified",
+    "via": [
+     "eth-bytecode-db",
+     "Verifier Alliance"
+    ],
+    "verifiedAt": "2026-11-24T18:31:12Z",
+    "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+    "sources": "equal to this repository at tag v3.0.0-testnet and the pinned submodules",
+    "lookup": "https://base-sepolia.blockscout.com/address/0x039e3fFd1778bb91be2961b09999FDf58EcF68Ab?tab=contract"
+   },
+   "sourcify": {
+    "match": "match",
+    "creationMatch": "match",
+    "runtimeMatch": "match",
+    "verifiedAt": "2026-11-24T18:24:20Z",
+    "lookup": "https://sourcify.dev/server/v2/contract/84532/0x039e3fFd1778bb91be2961b09999FDf58EcF68Ab"
+   }
   }
+ },
+ "v3.1": {
+  "checked": "2026-12-02",
+  "deployment": "base-sepolia-v3.1.json",
+  "summary": "The six contracts v3.1 deployed are verified on both explorers at the same level as v3.0's: 'match' on Sourcify (creation and runtime), 'partially verified' on Blockscout, the ceiling for code built without CBOR metadata. The first five were submitted with forge verify-contract to Sourcify, then to Blockscout; Blockscout already listed four of them after the Sourcify submission and verified AuthCaptureProofOperator itself. ProofValidator8004, the second step, was submitted to Sourcify with forge verify-contract; Blockscout's own verifier refused it twice ('Fail - Unable to verify', through forge and through its standard-input endpoint), and its Sourcify method imported Sourcify's match. The registry and the two verifiers are v3.0's (above). The evmVersion is prague because solc 0.8.28 has no osaka target (foundry.toml).",
+  "contracts": {
+   "Halo2EzklAdapterV2": {
+    "address": "0x27B9c857d3a5C1c7C2Cd7ED2FCcFf49a738293Fa",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-11-26T22:14:58Z",
+     "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at e1beaa7 and the pinned submodules (2 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x27B9c857d3a5C1c7C2Cd7ED2FCcFf49a738293Fa?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-11-26T22:14:37Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x27B9c857d3a5C1c7C2Cd7ED2FCcFf49a738293Fa"
+    }
+   },
+   "SoloSettlement": {
+    "address": "0x124b0C1E720b11888aA3F346AAD313F18A91fd49",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-11-26T22:15:13Z",
+     "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at e1beaa7 and the pinned submodules (5 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x124b0C1E720b11888aA3F346AAD313F18A91fd49?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-11-26T22:15:00Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x124b0C1E720b11888aA3F346AAD313F18A91fd49"
+    }
+   },
+   "ChannelSettlement": {
+    "address": "0x3e5c4618b452b4b10B2dCe71B7566279C47c6326",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-11-26T22:15:56Z",
+     "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at e1beaa7 and the pinned submodules (13 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x3e5c4618b452b4b10B2dCe71B7566279C47c6326?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-11-26T22:15:19Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x3e5c4618b452b4b10B2dCe71B7566279C47c6326"
+    }
+   },
+   "ProofEvaluator8183": {
+    "address": "0x9a9eFa2F42Dd72e7C479ee8530BF5f9561033b99",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-11-26T22:15:46Z",
+     "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at e1beaa7 and the pinned submodules (14 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x9a9eFa2F42Dd72e7C479ee8530BF5f9561033b99?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-11-26T22:15:35Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x9a9eFa2F42Dd72e7C479ee8530BF5f9561033b99"
+    }
+   },
+   "ProofValidator8004": {
+    "address": "0x0131e8F5eC77e389C166c8957eedB33d12907f33",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "Sourcify import"
+     ],
+     "verifiedAt": "2026-12-02T11:02:57Z",
+     "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at 5a06d6c (6 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x0131e8F5eC77e389C166c8957eedB33d12907f33?tab=contract",
+     "refused": "standard JSON input on 2026-12-02, through forge verify-contract and the standard-input endpoint: Fail - Unable to verify"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-12-02T10:56:48Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x0131e8F5eC77e389C166c8957eedB33d12907f33"
+    },
+    "runtimeAgainstThisRepository": "the creation input is 5a06d6c's build followed by the v3.1 registry and the ERC-8004 Validation Registry; the runtime code equals that build outside its 4 immutable slots, which hold those two addresses"
+   },
+   "AuthCaptureProofOperator": {
+    "address": "0x2a39F47F77c371e46744c6435f11E16FBD36B140",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "eth-bytecode-db",
+      "Verifier Alliance"
+     ],
+     "verifiedAt": "2026-11-26T22:16:19Z",
+     "compiler": "solc 0.8.28+commit.7893614a, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at e1beaa7 and the pinned submodules (6 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x2a39F47F77c371e46744c6435f11E16FBD36B140?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-11-26T22:15:52Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x2a39F47F77c371e46744c6435f11E16FBD36B140"
+    }
+   }
+  }
+ },
+ "v3.2": {
+  "checked": "2026-12-06",
+  "deployment": "base-sepolia-v3.2.json",
+  "summary": "All nine contracts v3.2 deployed are verified on both explorers at the best level either allows: 'match' on Sourcify, 'partially verified' on Blockscout. The seven contracts of src/ were submitted to Sourcify with forge verify-contract (solc 0.8.28, via IR, optimizer 1,000,000 runs, evmVersion prague, constructor arguments read from the creation transactions), each 'match' for creation and runtime code; Blockscout imported each within seconds. The two verifiers were already matched on Sourcify on 2026-12-05 at 18:03 UTC, runtime only: they are EZKL's runtime bytes behind the 11-byte copy prefix, so no compilation gives their creation input. Blockscout's Sourcify method (POST /api/v2/smart-contracts/{address}/verification/via/sourcify, with Sourcify's metadata and the source) imported those matches. Every source file either explorer holds equals this repository's at v3.2.0-testnet, byte for byte; the verifiers' sources are the pinned Halo2Verifier.sol files. The evmVersion is prague because solc 0.8.28 has no osaka target (foundry.toml).",
+  "contracts": {
+   "VerifierRegistry": {
+    "address": "0x12D5776458E3764168aFb9BDf7A7aBBB75C42031",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-12-06T08:09:37.514608Z",
+     "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at v3.2.0-testnet and the pinned submodules (3 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x12D5776458E3764168aFb9BDf7A7aBBB75C42031?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-12-06T08:09:35Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x12D5776458E3764168aFb9BDf7A7aBBB75C42031",
+     "repository": "https://repo.sourcify.dev/84532/0x12D5776458E3764168aFb9BDf7A7aBBB75C42031"
+    }
+   },
+   "Halo2EzklAdapterV4": {
+    "address": "0xa9C6c1B20cdB80c3f1e25f4B9C6bD8a1a4a3Ef7E",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-12-06T08:10:01.172143Z",
+     "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at v3.2.0-testnet and the pinned submodules (2 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0xa9C6c1B20cdB80c3f1e25f4B9C6bD8a1a4a3Ef7E?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-12-06T08:09:58Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0xa9C6c1B20cdB80c3f1e25f4B9C6bD8a1a4a3Ef7E",
+     "repository": "https://repo.sourcify.dev/84532/0xa9C6c1B20cdB80c3f1e25f4B9C6bD8a1a4a3Ef7E"
+    }
+   },
+   "soloVerifier": {
+    "address": "0x3D3B119859265B494Bcf2E7a3Aa0cE07EBe058cc",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "Sourcify import"
+     ],
+     "verifiedAt": "2026-12-06T08:14:03.585485Z",
+     "compiler": "solc 0.8.20+commit.a1b79de6, optimizer 1 runs, evmVersion shanghai",
+     "sources": "circuits/spike-mlp/run_t3_k5_nonces/Halo2Verifier.sol, byte for byte",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x3D3B119859265B494Bcf2E7a3Aa0cE07EBe058cc?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": null,
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-12-05T18:03:34Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x3D3B119859265B494Bcf2E7a3Aa0cE07EBe058cc",
+     "repository": "https://repo.sourcify.dev/84532/0x3D3B119859265B494Bcf2E7a3Aa0cE07EBe058cc",
+     "note": "already verified when checked on 2026-12-06, not submitted again: Sourcify keeps one verification per address"
+    }
+   },
+   "k8Verifier": {
+    "address": "0x30db03c20dcC2470f63Ff2814021266DdAe9ea3A",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "Sourcify import"
+     ],
+     "verifiedAt": "2026-12-06T08:13:59.195814Z",
+     "compiler": "solc 0.8.20+commit.a1b79de6, optimizer 1 runs, evmVersion shanghai",
+     "sources": "circuits/spike-mlp/run_mnist_mw_k8/Halo2Verifier_k8.sol, byte for byte",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x30db03c20dcC2470f63Ff2814021266DdAe9ea3A?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": null,
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-12-05T18:03:35Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x30db03c20dcC2470f63Ff2814021266DdAe9ea3A",
+     "repository": "https://repo.sourcify.dev/84532/0x30db03c20dcC2470f63Ff2814021266DdAe9ea3A",
+     "note": "already verified when checked on 2026-12-06, not submitted again: Sourcify keeps one verification per address"
+    }
+   },
+   "SoloSettlement": {
+    "address": "0xd4B8A4CD6765903B011e5754B5fe2bdDa6f0528e",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-12-06T08:10:21.320740Z",
+     "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at v3.2.0-testnet and the pinned submodules (5 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0xd4B8A4CD6765903B011e5754B5fe2bdDa6f0528e?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-12-06T08:10:17Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0xd4B8A4CD6765903B011e5754B5fe2bdDa6f0528e",
+     "repository": "https://repo.sourcify.dev/84532/0xd4B8A4CD6765903B011e5754B5fe2bdDa6f0528e"
+    }
+   },
+   "ChannelSettlement": {
+    "address": "0x4374D67e8E224695985eb1d696f8406B735D65BD",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-12-06T08:10:44.613108Z",
+     "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at v3.2.0-testnet and the pinned submodules (13 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x4374D67e8E224695985eb1d696f8406B735D65BD?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-12-06T08:10:38Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x4374D67e8E224695985eb1d696f8406B735D65BD",
+     "repository": "https://repo.sourcify.dev/84532/0x4374D67e8E224695985eb1d696f8406B735D65BD"
+    }
+   },
+   "ProofEvaluator8183": {
+    "address": "0x846F6B4Ec5f8B0E5EaF4bb3787eB30705fb391A7",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-12-06T08:11:02.279977Z",
+     "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at v3.2.0-testnet and the pinned submodules (14 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x846F6B4Ec5f8B0E5EaF4bb3787eB30705fb391A7?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-12-06T08:10:55Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x846F6B4Ec5f8B0E5EaF4bb3787eB30705fb391A7",
+     "repository": "https://repo.sourcify.dev/84532/0x846F6B4Ec5f8B0E5EaF4bb3787eB30705fb391A7"
+    }
+   },
+   "ProofValidator8004": {
+    "address": "0xF19d77a14F31396BDda1D7e37D0b36cA87Af60aC",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-12-06T08:11:16.882291Z",
+     "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at v3.2.0-testnet and the pinned submodules (6 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0xF19d77a14F31396BDda1D7e37D0b36cA87Af60aC?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-12-06T08:11:14Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0xF19d77a14F31396BDda1D7e37D0b36cA87Af60aC",
+     "repository": "https://repo.sourcify.dev/84532/0xF19d77a14F31396BDda1D7e37D0b36cA87Af60aC"
+    }
+   },
+   "AuthCaptureProofOperator": {
+    "address": "0x890B255CFf1bB055C40Ca0e5017105c5E50EcB87",
+    "blockscout": {
+     "status": "partially verified",
+     "via": [
+      "imported after the Sourcify verification"
+     ],
+     "verifiedAt": "2026-12-06T08:11:51.656841Z",
+     "compiler": "solc 0.8.28+commit.7893614a, via IR, optimizer 1,000,000 runs, evmVersion prague",
+     "sources": "equal to this repository at v3.2.0-testnet and the pinned submodules (6 files)",
+     "lookup": "https://base-sepolia.blockscout.com/address/0x890B255CFf1bB055C40Ca0e5017105c5E50EcB87?tab=contract"
+    },
+    "sourcify": {
+     "match": "match",
+     "creationMatch": "match",
+     "runtimeMatch": "match",
+     "verifiedAt": "2026-12-06T08:11:46Z",
+     "lookup": "https://sourcify.dev/server/v2/contract/84532/0x890B255CFf1bB055C40Ca0e5017105c5E50EcB87",
+     "repository": "https://repo.sourcify.dev/84532/0x890B255CFf1bB055C40Ca0e5017105c5E50EcB87"
+    }
+   }
+  }
+ }
 }

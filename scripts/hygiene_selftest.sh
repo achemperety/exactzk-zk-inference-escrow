@@ -19,6 +19,10 @@ PINNED_VECTOR="docs/test-vectors/erc8505-erc8183-lapsed-after-delivery.json"
 VECTOR_BACKUP="$(mktemp)"
 PINNED_VICTIM="measurements/2026-09-18-steady/proof2_status.json"
 BACKUP="$(mktemp)"
+NOTES="docs/deployment-notes.md"
+NOTES_BACKUP="$(mktemp)"; cp "$NOTES" "$NOTES_BACKUP"
+README="README.md"
+README_BACKUP="$(mktemp)"; cp "$README" "$README_BACKUP"
 REF="$(mktemp -d)"
 MADE_DEPLOYMENTS=0
 
@@ -26,7 +30,9 @@ cleanup() {
   rm -f "$PLANT" "$PLANT.bin" "$DEPLOY_PLANT" "$SPEC_PLANT" "$VECTOR_PLANT"
   [ -s "$BACKUP" ] && cp "$BACKUP" "$PINNED_VICTIM"
   [ -s "$VECTOR_BACKUP" ] && cp "$VECTOR_BACKUP" "$PINNED_VECTOR"
-  rm -f "$BACKUP" "$VECTOR_BACKUP"; rm -rf "$REF"
+  [ -s "$NOTES_BACKUP" ] && cp "$NOTES_BACKUP" "$NOTES"
+  [ -s "$README_BACKUP" ] && cp "$README_BACKUP" "$README"
+  rm -f "$BACKUP" "$VECTOR_BACKUP" "$NOTES_BACKUP" "$README_BACKUP"; rm -rf "$REF"
   [ "$MADE_DEPLOYMENTS" = 1 ] && rmdir deployments 2>/dev/null
   return 0
 }
@@ -77,6 +83,17 @@ cp "$PINNED_VECTOR" "$VECTOR_BACKUP"
 printf ' ' >> "$PINNED_VECTOR"
 expect "a pinned test vector that changed is caught" 1 "FAIL pinned    $PINNED_VECTOR"
 cp "$VECTOR_BACKUP" "$PINNED_VECTOR"
+
+for doc in "$NOTES" "$README"; do
+  backup="$NOTES_BACKUP"; [ "$doc" = "$README" ] && backup="$README_BACKUP"
+  line=$(($(wc -l < "$backup") + 1))
+  printf 'Verified source: https://example.invalid/address/%s\n' "$ADDR" >> "$doc"
+  expect "an address listed in deployments/ is accepted in $doc" 0 "hygiene scan: OK"
+  cp "$backup" "$doc"
+  printf 'Verified source: https://example.invalid/address/0x%s\n' "$(rand_hex 20)" >> "$doc"
+  expect "an address not in deployments/ is caught in $doc" 1 "FAIL address   $doc:$line"
+  cp "$backup" "$doc"
+done
 
 printf '%s\n' "$ADDR" > "$REF/record.txt"
 out="$(HYGIENE_PRIVATE_REF="$REF" $SCAN 2>&1)"; rc=$?

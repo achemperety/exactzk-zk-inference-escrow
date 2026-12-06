@@ -5,18 +5,20 @@
 #   pinned     a file listed in provenance/COPIED_FILES.sha256 or provenance/TEST_VECTORS.sha256
 #              is missing or changed
 #   binary     a binary file that is not pinned
-#   address    0x + 40 hex, unless allow-listed or inside deployments/; in specs/ and
-#              docs/test-vectors/, also an address that a deployments/*.json file lists
-#              (the spec's reference implementation names the deployed contracts; a test
-#              vector names the contracts its logs come from)
+#   address    0x + 40 hex, unless allow-listed or inside deployments/; in specs/,
+#              docs/test-vectors/, docs/deployment-notes.md and README.md, also an address
+#              that a deployments/*.json file lists (the spec's reference implementation
+#              names the deployed contracts; a test vector names the contracts its logs come
+#              from; the deployment notes and the README link each deployed contract's
+#              verified source)
 #   value32    64 hex (with or without 0x) in a file that is not pinned, unless
 #              allow-listed or equal to a SHA-256 listed in a provenance/*.sha256 file
 #   keyword    sepolia, basescan, alchemy, infura, private_key, or a PEM private-key
 #              header, unless that keyword is allow-listed for that path
 #   home-path  an absolute path into somebody's home directory
 #
-# deployments/ is where deployed addresses are recorded; specs/ and docs/test-vectors/ may
-# repeat them. A test vector holds 32-byte values read from the chain (topics, data, hashes),
+# deployments/ is where deployed addresses are recorded; specs/, docs/test-vectors/,
+# docs/deployment-notes.md and README.md may repeat them. A test vector holds 32-byte values read from the chain (topics, data, hashes),
 # so it is pinned by SHA-256 in provenance/TEST_VECTORS.sha256 instead of allow-listed. Everywhere
 # else an address must be a published constant listed in scripts/hygiene_allowlist.txt.
 #
@@ -60,7 +62,8 @@ awk '{print $2}' "$PINNED" "$VECTORS" | sort -u > "$TMP/pinned_paths"
 # strings (SRS.sha256) and the source versions of files changed after copying.
 cat provenance/*.sha256 | awk '{print tolower($1)}' | sort -u > "$TMP/pinned_hashes"
 cat "$PINNED" "$VECTORS" | $SHA -c - > "$TMP/shacheck" 2>&1 || true
-# Addresses recorded in deployments/, which specs/ and docs/test-vectors/ may repeat.
+# Addresses recorded in deployments/, which specs/, docs/test-vectors/, the deployment notes and
+# the README may repeat.
 cat deployments/*.json 2>/dev/null | grep -oE '0x[0-9a-fA-F]{40}' | tr 'A-F' 'a-f' | sort -u > "$TMP/deployed" || true
 grep -v ': OK$' "$TMP/shacheck" | grep ': ' | sed 's/^/FAIL pinned    /' >> "$TMP/fail" || true
 
@@ -105,7 +108,7 @@ FILENAME ~ /hex$/ {
   if (length(v) == 40 && had0x) {
     if (("0x" v) in addr) next
     if ($1 ~ /^deployments\//) next
-    if ($1 ~ /^(specs|docs\/test-vectors)\// && (("0x" v) in deployed)) next
+    if (($1 ~ /^(specs|docs\/test-vectors)\// || $1 == "docs/deployment-notes.md" || $1 == "README.md") && (("0x" v) in deployed)) next
     print "FAIL address   " $1 ":" $2 ": address is not allow-listed (0x" substr(v, 1, 6) "…)"
   } else if (length(v) == 64) {
     if (v in hash) next

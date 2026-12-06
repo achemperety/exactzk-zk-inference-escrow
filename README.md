@@ -103,6 +103,20 @@ In plain words:
 - **New settlement contracts**, written from scratch in `src/`.
 - **New addresses.** Version 3 is deployed on Base Sepolia from a fresh testnet-only account, by `script/DeployBaseSepolia.s.sol` from the sources in this repository ([docs/deployment-notes.md](docs/deployment-notes.md)); the addresses are in [deployments/base-sepolia.json](deployments/base-sepolia.json), and `scripts/check_deployment.py` checks them against the chain. Version 3.1 (`script/DeployV31BaseSepolia.s.sol`) supersedes it: [deployments/base-sepolia-v3.1.json](deployments/base-sepolia-v3.1.json) has its adapter, its two entries in the same registry, and new versions of the contracts that check a proof. The v3.0 contracts and entries stay on chain unchanged; v3.1's `ProofValidator8004` was deployed in a second step, on 2026-12-02, and replaces v3.0's. Version 3.2 moves to ERC-8535's address-free registry, so it is a fresh deployment rather than an addition to the old registry: `script/DeployV32BaseSepolia.s.sol` deploys it and writes `deployments/base-sepolia-v3.2.json`. It was deployed on 2026-12-05 (`v3.2.0-testnet`, [deployments/base-sepolia-v3.2.json](deployments/base-sepolia-v3.2.json)) and supersedes v3.1. The clients in `clients/` speak v3.2's interface and default to that record. The v3.0 and v3.1 contracts stay on chain unchanged; their entries have another shape, which the clients no longer read. The v3.0 and v3.1 scripts are at the tags `v3.0.0-testnet` and `v3.1.0-testnet`. A verifier is identified by key hash and code hash, not by address, so the same circuit has the same identifier wherever the same bytecode is deployed.
 
+Version 3.2's sources are verified on Sourcify and on Base Sepolia Blockscout (2026-12-06; [docs/deployment-notes.md](docs/deployment-notes.md)):
+
+| Contract | Sourcify | Blockscout |
+|---|---|---|
+| `VerifierRegistry` | [match, creation and runtime](https://repo.sourcify.dev/84532/0x12D5776458E3764168aFb9BDf7A7aBBB75C42031) | [partially verified](https://base-sepolia.blockscout.com/address/0x12D5776458E3764168aFb9BDf7A7aBBB75C42031?tab=contract) |
+| `Halo2EzklAdapterV4` | [match, creation and runtime](https://repo.sourcify.dev/84532/0xa9C6c1B20cdB80c3f1e25f4B9C6bD8a1a4a3Ef7E) | [partially verified](https://base-sepolia.blockscout.com/address/0xa9C6c1B20cdB80c3f1e25f4B9C6bD8a1a4a3Ef7E?tab=contract) |
+| solo verifier | [match, runtime](https://repo.sourcify.dev/84532/0x3D3B119859265B494Bcf2E7a3Aa0cE07EBe058cc) | [partially verified](https://base-sepolia.blockscout.com/address/0x3D3B119859265B494Bcf2E7a3Aa0cE07EBe058cc?tab=contract) |
+| K=8 verifier | [match, runtime](https://repo.sourcify.dev/84532/0x30db03c20dcC2470f63Ff2814021266DdAe9ea3A) | [partially verified](https://base-sepolia.blockscout.com/address/0x30db03c20dcC2470f63Ff2814021266DdAe9ea3A?tab=contract) |
+| `SoloSettlement` | [match, creation and runtime](https://repo.sourcify.dev/84532/0xd4B8A4CD6765903B011e5754B5fe2bdDa6f0528e) | [partially verified](https://base-sepolia.blockscout.com/address/0xd4B8A4CD6765903B011e5754B5fe2bdDa6f0528e?tab=contract) |
+| `ChannelSettlement` | [match, creation and runtime](https://repo.sourcify.dev/84532/0x4374D67e8E224695985eb1d696f8406B735D65BD) | [partially verified](https://base-sepolia.blockscout.com/address/0x4374D67e8E224695985eb1d696f8406B735D65BD?tab=contract) |
+| `ProofEvaluator8183` | [match, creation and runtime](https://repo.sourcify.dev/84532/0x846F6B4Ec5f8B0E5EaF4bb3787eB30705fb391A7) | [partially verified](https://base-sepolia.blockscout.com/address/0x846F6B4Ec5f8B0E5EaF4bb3787eB30705fb391A7?tab=contract) |
+| `ProofValidator8004` | [match, creation and runtime](https://repo.sourcify.dev/84532/0xF19d77a14F31396BDda1D7e37D0b36cA87Af60aC) | [partially verified](https://base-sepolia.blockscout.com/address/0xF19d77a14F31396BDda1D7e37D0b36cA87Af60aC?tab=contract) |
+| `AuthCaptureProofOperator` | [match, creation and runtime](https://repo.sourcify.dev/84532/0x890B255CFf1bB055C40Ca0e5017105c5E50EcB87) | [partially verified](https://base-sepolia.blockscout.com/address/0x890B255CFf1bB055C40Ca0e5017105c5E50EcB87?tab=contract) |
+
 ## What is here
 
 | Path | Contents |
