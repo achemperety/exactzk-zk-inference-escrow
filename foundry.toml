@@ -55,8 +55,9 @@ cbor_metadata = false
 
 # Tests read the pinned verifier bytecode from test/fixtures/. The x402 local-chain script
 # (script/X402LocalChain.s.sol) writes the chain state for the end-to-end run to x402/.state/. The v3.2
-# deployment script writes its record, and only when it broadcasts.
-fs_permissions = [{ access = "read", path = "test/fixtures/" }, { access = "read", path = "deployments/" }, { access = "read-write", path = "deployments/base-sepolia-v3.2.json" }, { access = "read-write", path = "x402/.state/" }]
+# deployment script writes its record, and only when it broadcasts. The ERC-8004 request-binding harness
+# (test/erc8004-request-binding/) reads its vectors.
+fs_permissions = [{ access = "read", path = "test/fixtures/" }, { access = "read", path = "deployments/" }, { access = "read", path = "docs/test-vectors/erc8004-request-binding/" }, { access = "read-write", path = "deployments/base-sepolia-v3.2.json" }, { access = "read-write", path = "x402/.state/" }]
 
 [fuzz]
 runs = 512

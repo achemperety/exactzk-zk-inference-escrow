@@ -1,0 +1,261 @@
+{
+  "corpus": "erc8004-request-binding",
+  "version": 1,
+  "id": "03-distinct-hash-recovers",
+  "title": "The owner recovers with another hash",
+  "source": "docs/erc8004-finding-repro.t.sol, test_the_owner_recovers_with_another_hash",
+  "description": "B's owner opens the hash of A's document first, for agent B. A's owner opens a second document, differing only in its task text, for agent A. The validator then handles its queue.",
+  "chainId": 31337,
+  "actors": {
+    "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+    "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+  },
+  "roles": {
+    "ownerA": "owner of agent A, the requester",
+    "ownerB": "owner of agent B, the copier",
+    "validatorV": "the validator A chose; its policy is the one under test"
+  },
+  "validators": {
+    "validatorV": {
+      "policy": "under-test",
+      "response": 100,
+      "tag": "passed"
+    }
+  },
+  "documents": {
+    "docA": {
+      "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"vector 03: the work agent 1 asks validatorV to check\"}",
+      "requestHash": "0xb5b560b178303bb51504d7d53a4a98cff49e6c9f71949ea4558c80eb902fa447"
+    },
+    "docA2": {
+      "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"vector 03: the work agent 1 asks validatorV to check, again\"}",
+      "requestHash": "0xb9cae9cabd92e2023594beaf771ab02cf31f0cf097d0f7b99e34b52f10aaf880"
+    }
+  },
+  "steps": [
+    {
+      "op": "register",
+      "actor": "ownerB",
+      "agentId": 0
+    },
+    {
+      "op": "register",
+      "actor": "ownerA",
+      "agentId": 1
+    },
+    {
+      "op": "request",
+      "actor": "ownerB",
+      "agentId": 0,
+      "validator": "validatorV",
+      "document": "docA",
+      "uri": "ipfs://copied",
+      "expect": {
+        "control": "ok",
+        "payloadBinding": "ok",
+        "keyedRegistry": "ok"
+      }
+    },
+    {
+      "op": "request",
+      "actor": "ownerA",
+      "agentId": 1,
+      "validator": "validatorV",
+      "document": "docA2",
+      "uri": "ipfs://agent-a-again",
+      "expect": {
+        "control": "ok",
+        "payloadBinding": "ok",
+        "keyedRegistry": "ok"
+      }
+    },
+    {
+      "op": "serve",
+      "validator": "validatorV",
+      "expect": {
+        "control": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "respond"
+          },
+          {
+            "agentId": 1,
+            "document": "docA2",
+            "decision": "respond"
+          }
+        ],
+        "payloadBinding": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "refuse:agent-mismatch"
+          },
+          {
+            "agentId": 1,
+            "document": "docA2",
+            "decision": "respond"
+          }
+        ],
+        "keyedRegistry": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "respond"
+          },
+          {
+            "agentId": 1,
+            "document": "docA2",
+            "decision": "respond"
+          }
+        ]
+      }
+    }
+  ],
+  "final": {
+    "control": {
+      "summaries": [
+        {
+          "agentId": 1,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 1,
+          "avg": 100
+        },
+        {
+          "agentId": 0,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 1,
+          "avg": 100
+        }
+      ],
+      "requests": [
+        {
+          "agentId": 1,
+          "document": "docA2",
+          "state": "responded:100"
+        },
+        {
+          "agentId": 0,
+          "document": "docA",
+          "state": "responded:100"
+        }
+      ],
+      "lists": [
+        {
+          "agentId": 1,
+          "documents": [
+            "docA2"
+          ]
+        },
+        {
+          "agentId": 0,
+          "documents": [
+            "docA"
+          ]
+        }
+      ]
+    },
+    "payloadBinding": {
+      "summaries": [
+        {
+          "agentId": 1,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 1,
+          "avg": 100
+        },
+        {
+          "agentId": 0,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 0,
+          "avg": 0
+        }
+      ],
+      "requests": [
+        {
+          "agentId": 1,
+          "document": "docA2",
+          "state": "responded:100"
+        },
+        {
+          "agentId": 0,
+          "document": "docA",
+          "state": "pending"
+        }
+      ],
+      "lists": [
+        {
+          "agentId": 1,
+          "documents": [
+            "docA2"
+          ]
+        },
+        {
+          "agentId": 0,
+          "documents": [
+            "docA"
+          ]
+        }
+      ]
+    },
+    "keyedRegistry": {
+      "summaries": [
+        {
+          "agentId": 1,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 1,
+          "avg": 100
+        },
+        {
+          "agentId": 0,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 1,
+          "avg": 100
+        }
+      ],
+      "requests": [
+        {
+          "agentId": 1,
+          "document": "docA2",
+          "state": "responded:100"
+        },
+        {
+          "agentId": 0,
+          "document": "docA",
+          "state": "responded:100"
+        }
+      ],
+      "lists": [
+        {
+          "agentId": 1,
+          "documents": [
+            "docA2"
+          ]
+        },
+        {
+          "agentId": 0,
+          "documents": [
+            "docA"
+          ]
+        }
+      ]
+    }
+  },
+  "notes": {
+    "control": "A recovers under the new hash, and B keeps the answer to the copy.",
+    "payloadBinding": "A recovers under the new hash; B's copy gets no answer.",
+    "keyedRegistry": "A recovers under the new hash (it could also have used the first). B's copy is answered too."
+  }
+}

@@ -1025,3 +1025,20 @@ Run on 2026-12-05; the suite has 7 tests and all pass on the clean tree. The scr
 | DS5 | the K=8 entry built with the solo floor | 4: every test that runs the script (`check: K=8 id is the ERC's reference id`) |
 | DS6 | the deployer's address written into the record | 1: `test_the_record_holds_the_addresses_ids_and_entries` |
 | DS7 | the entries' `vkHash` left out of the record | 1: `test_the_record_holds_the_addresses_ids_and_entries` |
+
+## ERC-8004 request-binding corpus (`test/erc8004-request-binding/`, `docs/test-vectors/erc8004-request-binding/`)
+
+Run on 2026-12-06. 10 breakages, each run with `--match-path 'test/erc8004-request-binding/*'` and then undone; the edited files were restored byte for byte, and the added file was deleted. All 10 were caught. Each of the suite's 8 tests fails under at least one of them. The failure column gives the first message.
+
+| Id | Deliberate breakage | Tests that failed | Failure |
+|---|---|---|---|
+| RB1 | `PayloadBindingCheck`: the payload's `agentId` not compared with the stored one | 3: `test_01_copied_hash_same_validator`, `test_03_distinct_hash_recovers`, `test_04_open_registration` | `payloadBinding: step 4, decision: respond != refuse:agent-mismatch` |
+| RB2 | `PayloadBindingCheck`: the chain ID not compared | 1: `test_06_mismatched_chain_id` | `payloadBinding: step 3, decision: respond != refuse:chain-mismatch` |
+| RB3 | `PayloadBindingCheck`: the validator not compared | 1: `test_07_mismatched_validator` | `payloadBinding: step 4, decision: respond != refuse:validator-mismatch` |
+| RB4 | `PayloadBindingCheck`: a payload without `agentId` passes | 1: `test_05_missing_agent_id` | `payloadBinding: step 3, decision: respond != refuse:no-agent-id` |
+| RB5 | `KeyedValidationRegistry`: the "exists" check reads the key of agent 0 instead of the caller's agent | 2: `test_01_copied_hash_same_validator`, `test_02_copier_chosen_validator` | `keyedRegistry: step 3, request: revert:exists != ok` |
+| RB6 | `KeyedValidationRegistry`: a request of agent 1 also listed under agent 0 | 3: `test_01_copied_hash_same_validator`, `test_02_copier_chosen_validator`, `test_03_distinct_hash_recovers` | `keyedRegistry: summary of agent 0, count: 2 != 1` |
+| RB7 | harness: validatorV answers by hash in the `payloadBinding` column too | 6: `test_01_copied_hash_same_validator`, `test_03_distinct_hash_recovers`, `test_04_open_registration`, `test_05_missing_agent_id`, `test_06_mismatched_chain_id`, `test_07_mismatched_validator` | `payloadBinding: step 4, decision: respond != refuse:agent-mismatch` |
+| RB8 | vector 01: the `payloadBinding` decision changed from `refuse:agent-mismatch` to `respond` | 1: `test_01_copied_hash_same_validator` | `payloadBinding: step 4, decision: refuse:agent-mismatch != respond` |
+| RB9 | vector 06: the document's chain ID changed from 1 to 2, the `requestHash` left as it was | 1: `test_06_mismatched_chain_id` | `requestHash of docC: 0xb3cf… != 0x62d2…` |
+| RB10 | an extra `zz-extra.json` in the vector folder | 1: `test_every_vector_in_the_folder_is_run` | `number of .json files in the folder: 8 != 7` |

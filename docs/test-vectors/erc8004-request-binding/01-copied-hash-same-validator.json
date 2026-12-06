@@ -1,0 +1,243 @@
+{
+  "corpus": "erc8004-request-binding",
+  "version": 1,
+  "id": "01-copied-hash-same-validator",
+  "title": "A copied hash blocks the owner, and the answer is recorded under the copier",
+  "source": "docs/erc8004-finding-repro.t.sol, test_a_copied_hash_blocks_the_owner_and_the_answer_is_recorded_under_the_copier",
+  "description": "B's owner opens the hash of A's document first, for agent B and with the validator A chose. Then A's owner opens the same document for agent A. The validator then handles its queue.",
+  "chainId": 31337,
+  "actors": {
+    "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+    "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+  },
+  "roles": {
+    "ownerA": "owner of agent A, the requester",
+    "ownerB": "owner of agent B, the copier",
+    "validatorV": "the validator A chose; its policy is the one under test"
+  },
+  "validators": {
+    "validatorV": {
+      "policy": "under-test",
+      "response": 100,
+      "tag": "passed"
+    }
+  },
+  "documents": {
+    "docA": {
+      "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"vector 01: the work agent 1 asks validatorV to check\"}",
+      "requestHash": "0xe3343b32f921bd0c756a880405dfa66e52c99d7e7b7e5d4aad48d828315d2e29"
+    }
+  },
+  "steps": [
+    {
+      "op": "register",
+      "actor": "ownerB",
+      "agentId": 0
+    },
+    {
+      "op": "register",
+      "actor": "ownerA",
+      "agentId": 1
+    },
+    {
+      "op": "request",
+      "actor": "ownerB",
+      "agentId": 0,
+      "validator": "validatorV",
+      "document": "docA",
+      "uri": "ipfs://copied",
+      "expect": {
+        "control": "ok",
+        "payloadBinding": "ok",
+        "keyedRegistry": "ok"
+      }
+    },
+    {
+      "op": "request",
+      "actor": "ownerA",
+      "agentId": 1,
+      "validator": "validatorV",
+      "document": "docA",
+      "uri": "ipfs://agent-a",
+      "expect": {
+        "control": "revert:exists",
+        "payloadBinding": "revert:exists",
+        "keyedRegistry": "ok"
+      }
+    },
+    {
+      "op": "serve",
+      "validator": "validatorV",
+      "expect": {
+        "control": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "respond"
+          }
+        ],
+        "payloadBinding": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "refuse:agent-mismatch"
+          }
+        ],
+        "keyedRegistry": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "respond"
+          },
+          {
+            "agentId": 1,
+            "document": "docA",
+            "decision": "respond"
+          }
+        ]
+      }
+    }
+  ],
+  "final": {
+    "control": {
+      "summaries": [
+        {
+          "agentId": 0,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 1,
+          "avg": 100
+        },
+        {
+          "agentId": 1,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 0,
+          "avg": 0
+        }
+      ],
+      "requests": [
+        {
+          "agentId": 0,
+          "document": "docA",
+          "state": "responded:100"
+        },
+        {
+          "agentId": 1,
+          "document": "docA",
+          "state": "absent"
+        }
+      ],
+      "lists": [
+        {
+          "agentId": 0,
+          "documents": [
+            "docA"
+          ]
+        },
+        {
+          "agentId": 1,
+          "documents": []
+        }
+      ]
+    },
+    "payloadBinding": {
+      "summaries": [
+        {
+          "agentId": 0,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 0,
+          "avg": 0
+        },
+        {
+          "agentId": 1,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 0,
+          "avg": 0
+        }
+      ],
+      "requests": [
+        {
+          "agentId": 0,
+          "document": "docA",
+          "state": "pending"
+        },
+        {
+          "agentId": 1,
+          "document": "docA",
+          "state": "absent"
+        }
+      ],
+      "lists": [
+        {
+          "agentId": 0,
+          "documents": [
+            "docA"
+          ]
+        },
+        {
+          "agentId": 1,
+          "documents": []
+        }
+      ]
+    },
+    "keyedRegistry": {
+      "summaries": [
+        {
+          "agentId": 0,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 1,
+          "avg": 100
+        },
+        {
+          "agentId": 1,
+          "validators": [
+            "validatorV"
+          ],
+          "count": 1,
+          "avg": 100
+        }
+      ],
+      "requests": [
+        {
+          "agentId": 0,
+          "document": "docA",
+          "state": "responded:100"
+        },
+        {
+          "agentId": 1,
+          "document": "docA",
+          "state": "responded:100"
+        }
+      ],
+      "lists": [
+        {
+          "agentId": 0,
+          "documents": [
+            "docA"
+          ]
+        },
+        {
+          "agentId": 1,
+          "documents": [
+            "docA"
+          ]
+        }
+      ]
+    }
+  },
+  "notes": {
+    "control": "The finding: A's request reverts with \"exists\", and the validator's answer is counted for B.",
+    "payloadBinding": "No wrong attribution: the document names agent 1 and the registry stored agent 0, so the validator does not answer. The collision remains: A cannot open this hash and has to use another (vector 03).",
+    "keyedRegistry": "No collision: A's request is recorded and answered. Wrong attribution remains: a validator that answers by key also answers B's copy of A's document, so B is credited for A's work as well."
+  }
+}

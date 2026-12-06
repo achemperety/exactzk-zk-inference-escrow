@@ -1,1 +1,8 @@
 b60419762f2bdc4c11715d75b9123bb283456a3166d9e50e5b07e9f4f05f2c7d  docs/test-vectors/erc8505-erc8183-lapsed-after-delivery.json
+c3c24389fa112cc91dcad0bec68735bd79c91a58c730c259e1d063cca0085b1a  docs/test-vectors/erc8004-request-binding/01-copied-hash-same-validator.json
+035f5c8f41e45f07d04c787c79d4511c6ef92e91326ef2cfdfd97671dfb125cf  docs/test-vectors/erc8004-request-binding/02-copier-chosen-validator.json
+41ac6684d469f1fbaad53f708aacfec34408f0f8e96f9ba4db4bcb2d14c2c010  docs/test-vectors/erc8004-request-binding/03-distinct-hash-recovers.json
+e4ea9b3d88b061c3a136b3c420835565ac1ab4709d92d549a4886533e19664bc  docs/test-vectors/erc8004-request-binding/04-open-registration.json
+a10f4749d61e8c2d4b715c79765fe0e2b73b57e4959f5503d4554338399ad026  docs/test-vectors/erc8004-request-binding/05-missing-agent-id.json
+dc488d72f7ff6ea3ccfd6524300c9b231e164e4d4d96c126a9dae706cbed918d  docs/test-vectors/erc8004-request-binding/06-mismatched-chain-id.json
+0b164497f20e6d1cb4951a63364efbc5c1b4e4983fe7656fbc227f4fa868fb71  docs/test-vectors/erc8004-request-binding/07-mismatched-validator.json

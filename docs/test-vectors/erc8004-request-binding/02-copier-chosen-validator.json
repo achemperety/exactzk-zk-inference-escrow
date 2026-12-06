@@ -1,0 +1,244 @@
+{
+  "corpus": "erc8004-request-binding",
+  "version": 1,
+  "id": "02-copier-chosen-validator",
+  "title": "A copier naming its own validator makes the hash unanswerable for A",
+  "source": "docs/erc8004-finding-repro.t.sol, test_a_copier_naming_its_own_validator_makes_the_hash_unanswerable_for_A",
+  "description": "B's owner opens the hash of A's document first, for agent B, addressed to a validator the copier controls. A's owner then opens it for agent A with the validator A chose. That validator tries to answer A's request directly; the copier's validator answers 0 to whatever it is sent.",
+  "chainId": 31337,
+  "actors": {
+    "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+    "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+    "validatorW": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"
+  },
+  "roles": {
+    "ownerA": "owner of agent A, the requester",
+    "ownerB": "owner of agent B, the copier",
+    "validatorV": "the validator A chose; its policy is the one under test",
+    "validatorW": "a validator the copier controls; answers anything"
+  },
+  "validators": {
+    "validatorV": {
+      "policy": "under-test",
+      "response": 100,
+      "tag": "passed"
+    },
+    "validatorW": {
+      "policy": "answers-anything",
+      "response": 0,
+      "tag": "failed"
+    }
+  },
+  "documents": {
+    "docA": {
+      "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"vector 02: the work agent 1 asks validatorV to check\"}",
+      "requestHash": "0x752be3ad8398811086be2667b97e23af38fe3057f89c58bd51dcc975a9adaabc"
+    }
+  },
+  "steps": [
+    {
+      "op": "register",
+      "actor": "ownerB",
+      "agentId": 0
+    },
+    {
+      "op": "register",
+      "actor": "ownerA",
+      "agentId": 1
+    },
+    {
+      "op": "request",
+      "actor": "ownerB",
+      "agentId": 0,
+      "validator": "validatorW",
+      "document": "docA",
+      "uri": "ipfs://copied",
+      "expect": {
+        "control": "ok",
+        "payloadBinding": "ok",
+        "keyedRegistry": "ok"
+      }
+    },
+    {
+      "op": "request",
+      "actor": "ownerA",
+      "agentId": 1,
+      "validator": "validatorV",
+      "document": "docA",
+      "uri": "ipfs://agent-a",
+      "expect": {
+        "control": "revert:exists",
+        "payloadBinding": "revert:exists",
+        "keyedRegistry": "ok"
+      }
+    },
+    {
+      "op": "respond",
+      "validator": "validatorV",
+      "agentId": 1,
+      "document": "docA",
+      "expect": {
+        "control": "revert:not validator",
+        "payloadBinding": "revert:not validator",
+        "keyedRegistry": "ok"
+      }
+    },
+    {
+      "op": "serve",
+      "validator": "validatorW",
+      "expect": {
+        "control": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "respond"
+          }
+        ],
+        "payloadBinding": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "respond"
+          }
+        ],
+        "keyedRegistry": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "respond"
+          }
+        ]
+      }
+    }
+  ],
+  "final": {
+    "control": {
+      "summaries": [
+        {
+          "agentId": 1,
+          "validators": [],
+          "count": 0,
+          "avg": 0
+        },
+        {
+          "agentId": 0,
+          "validators": [],
+          "count": 1,
+          "avg": 0
+        }
+      ],
+      "requests": [
+        {
+          "agentId": 0,
+          "document": "docA",
+          "state": "responded:0"
+        },
+        {
+          "agentId": 1,
+          "document": "docA",
+          "state": "absent"
+        }
+      ],
+      "lists": [
+        {
+          "agentId": 0,
+          "documents": [
+            "docA"
+          ]
+        },
+        {
+          "agentId": 1,
+          "documents": []
+        }
+      ]
+    },
+    "payloadBinding": {
+      "summaries": [
+        {
+          "agentId": 1,
+          "validators": [],
+          "count": 0,
+          "avg": 0
+        },
+        {
+          "agentId": 0,
+          "validators": [],
+          "count": 1,
+          "avg": 0
+        }
+      ],
+      "requests": [
+        {
+          "agentId": 0,
+          "document": "docA",
+          "state": "responded:0"
+        },
+        {
+          "agentId": 1,
+          "document": "docA",
+          "state": "absent"
+        }
+      ],
+      "lists": [
+        {
+          "agentId": 0,
+          "documents": [
+            "docA"
+          ]
+        },
+        {
+          "agentId": 1,
+          "documents": []
+        }
+      ]
+    },
+    "keyedRegistry": {
+      "summaries": [
+        {
+          "agentId": 1,
+          "validators": [],
+          "count": 1,
+          "avg": 100
+        },
+        {
+          "agentId": 0,
+          "validators": [],
+          "count": 1,
+          "avg": 0
+        }
+      ],
+      "requests": [
+        {
+          "agentId": 0,
+          "document": "docA",
+          "state": "responded:0"
+        },
+        {
+          "agentId": 1,
+          "document": "docA",
+          "state": "responded:100"
+        }
+      ],
+      "lists": [
+        {
+          "agentId": 0,
+          "documents": [
+            "docA"
+          ]
+        },
+        {
+          "agentId": 1,
+          "documents": [
+            "docA"
+          ]
+        }
+      ]
+    }
+  },
+  "notes": {
+    "control": "The finding: A cannot open the hash, and the validator A chose cannot answer it (\"not validator\"). The copier's validator writes what it likes, counted for B.",
+    "payloadBinding": "The same as the control. The check binds only a validator that applies it, and A's validator is never asked; the copier's validator applies no check. A is blocked on this hash. Nothing is counted for A.",
+    "keyedRegistry": "A's request is recorded with A's validator and answered. The copier's validator writes under B, which named it; neither approach can stop an agent's owner from choosing a validator it controls."
+  }
+}
