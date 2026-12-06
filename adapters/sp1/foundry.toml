@@ -20,6 +20,8 @@ via_ir = true
 bytecode_hash = "none"
 cbor_metadata = false
 gas_limit = "18446744073709551615"
+# test/VendoredCode.t.sol reads the vendored mainnet runtime code.
+fs_permissions = [{ access = "read", path = "fixtures/onchain/" }]
 
 [fmt]
 line_length = 120

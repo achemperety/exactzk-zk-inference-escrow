@@ -11,6 +11,7 @@ What moves the figures:
 - **The adapter call, on every check.** `Halo2EzklAdapterV4` probes the four precompiles the verifiers call before it calls the verifier (524 gas), and it receives the entry's `vkHash`, one more word of call data (52 gas). An EZKL verifier embeds its key, so the adapter does not read it.
 - **Call data.** The entry no longer carries the two addresses. Beside it, each proof transaction carries the presenter's adapter, target and gas: one word more in all.
 - **A smaller entry.** It is seven words instead of nine, so hashing it costs less, and reading it from the registry costs less (the check by id, `recordCheck`). `register` costs 22,823 less.
+- **The record's event.** The reference two-step policy's `CheckRecorded` carries `proofHash` since ERC-8535 added it (pull request 2297 at `c7a5c353`), so the log alone rebuilds the record key. One more data word: `recordCheck` costs 284 more for a fresh record.
 
 | Job | main (v3.1) | v3.2 | Change |
 |---|---:|---:|---:|
@@ -25,7 +26,7 @@ What moves the figures:
 | ERC-8183 `evaluate`, with the evaluator fee, steady | 769,173 | **769,612** | +439 |
 | ERC-8004 `respond`, 100 | 803,851 | **804,293** | +442 |
 | `batch-settlement` claim gate, one claim, steady | 793,587 | **794,077** | +490 |
-| Two-step record: `recordCheck`, a fresh record | 727,978 | **727,040** | −938 |
+| Two-step record: `recordCheck`, a fresh record | 727,978 | **727,324** | −654 |
 | The check on top of the verifier, solo, entry supplied | 17,539 | **18,087** | +548 |
 | The check on top of the verifier, solo, entry read by id | 28,430 | **26,687** | −1,743 |
 | `VerifierRegistry.register`, first entry | 148,005 | **125,182** | −22,823 |

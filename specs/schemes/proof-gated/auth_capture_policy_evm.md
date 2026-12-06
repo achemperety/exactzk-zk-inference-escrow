@@ -155,7 +155,7 @@ function recordCheck(bytes32 verifierId, bytes32 inputCommitment, bytes calldata
     external returns (ProofStatus);
 
 event CheckRecorded(
-    bytes32 indexed key, bytes32 indexed verifierId, bytes32 indexed inputCommitment, bool valid, bytes output
+    bytes32 indexed key, bytes32 indexed verifierId, bytes32 indexed inputCommitment, bytes32 proofHash, bool valid, bytes output
 );
 ```
 
@@ -167,7 +167,7 @@ key       = keccak256(abi.encode(verifierId, inputCommitment, proofHash))
 - Wherever a record exists, it MUST be stored under this key. The policy can tie a record to a payment only through the terms the payer's salt binds, so the input commitment MUST stand in the key beside the verifier id, not only inside `proofHash`. A key without it would let a presenter open one payment with a valid record for another commitment.
 - Only `Valid` and `Invalid` MUST be recorded. A check that ends `Unverifiable` MUST store nothing, so the same proof can be presented again once it can be checked ([core property 1](./proof_condition.md#core-properties)).
 - A recorded result MUST NOT change. A call for a key already recorded returns the stored result without checking again; a registered entry's code cannot change ([property 9](./proof_condition.md#core-properties)), so a second check would give the same answer.
-- The record's event MUST carry the key and the output ([property 2](./proof_condition.md#core-properties)).
+- The record's event MUST carry the key and the output ([property 2](./proof_condition.md#core-properties)), and `proofHash`, so that the log alone rebuilds the key from its topics and data: ERC-8535's `CheckRecorded`, as of pull request 2297 at `c7a5c353`.
 - `recordCheck` MAY be open to anyone. It checks the proof against the registry entry as the one-step policy does, and reverts with `InsufficientGasForVerifier`, recording nothing, when it cannot give the verifier its allowance.
 
 ### What the policy reads on this route

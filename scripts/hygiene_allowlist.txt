@@ -143,6 +143,10 @@ addr 0xa27a057cab1a4798c6242f6ee5b2416b7cd45e5d  # sp1-contracts v4.0.0-rc.3 SP1
 addr 0xe00a3cbfc45241b33c0a44c78e26168cbc55ec63  # sp1-contracts v4.0.0-rc.3 SP1VerifierPlonk on Ethereum mainnet (contracts/deployments/1.json)
 addr 0x99a74a05a0fabeb217c1a329b0dac59a1fa52508  # sp1-contracts v6.0.0 SP1VerifierGroth16 on Ethereum mainnet (contracts/deployments/1.json)
 addr 0x8a0fd5e825d14368d90fe68f31fceae3e17afc5c  # sp1-contracts v6.0.0 SP1VerifierPlonk on Ethereum mainnet (contracts/deployments/1.json)
+hash 0x217a765174e8eaac0850676292051cbf451865833e9a92ca9daf2102d336ac6b  # runtime code hash of sp1-contracts v4.0.0-rc.3 SP1VerifierGroth16 on Ethereum mainnet (adapters/sp1/fixtures/onchain/v4g.hex)
+hash 0xcb13408d45ad805c584a2453d2aae88c7c3ac118824dc7dc24069825d784b9b7  # the same, v4.0.0-rc.3 SP1VerifierPlonk (v4p.hex)
+hash 0xdf34e327244216e855305a1b40f911e42644fca8d97f2cdbcedfc447c70469f2  # the same, v6.0.0 SP1VerifierGroth16 (v6g.hex)
+hash 0xd955589a03a44c34a951cbc188af9a64cfd3da40ca0ddae2bd9df01fe635207a  # the same, v6.0.0 SP1VerifierPlonk (v6p.hex)
 hash 0x00562c19b1948ce8f360ee32da6b8e18b504b7d197d522085d3e74c072e0ff7d  # program key in sp1-contracts' v4 verifier tests at d3629729 (adapters/sp1/vendor)
 hash 0x004a55ed3c7a07d0233a027278a8b7ff8681ffbd5d1ec4795c18966f6e693090  # program key in sp1-contracts' v6 verifier tests at d3629729 (adapters/sp1/vendor)
 hash 0x11b6a09d63d255ad425ee3a7f6211d5ec63fbde9805b40551c3136275b6f4eb4  # VERIFIER_HASH() of sp1-contracts v4.0.0-rc.3 Groth16

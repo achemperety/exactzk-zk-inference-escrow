@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+import {Vm} from "forge-std/Vm.sol";
 import {AuthCaptureBase} from "../../AuthCaptureBase.sol";
 import {GasMeter} from "../../GasMeter.sol";
 import {Fixtures} from "../../fixtures/Fixtures.sol";
@@ -226,7 +227,9 @@ contract RecordedProofPolicyTest is RecordedProofPolicyBase {
         _authorizeHold(p);
         bytes32 key = _goodKey();
         vm.expectEmit(address(rpol));
-        emit RecordedProofPolicy.CheckRecorded(key, soloId, commitment, true, output);
+        emit RecordedProofPolicy.CheckRecorded(
+            key, soloId, commitment, keccak256(abi.encode(output, proof)), true, output
+        );
         vm.prank(stranger);
         rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof);
         assertEq(rpol.recorded(key), 1, "recorded valid");
@@ -235,6 +238,29 @@ contract RecordedProofPolicyTest is RecordedProofPolicyBase {
         rop.captureWithPolicy(p, _goodData(serverAuthorizer));
         assertEq(token.balanceOf(receiver), AMOUNT, "the receiver is paid");
         assertEq(token.balanceOf(relayer) + token.balanceOf(stranger), 0, "nobody else");
+    }
+
+    /// ERC-8535's `test_the_key_can_be_rebuilt_from_the_log_alone`: from each record's log alone,
+    /// verifierId and inputCommitment from the topics and proofHash from the data, the key follows and
+    /// reads the recorded answer, and the logged output is the one the proof hash covers.
+    function test_the_key_can_be_rebuilt_from_the_log_alone() public {
+        bytes memory wrong = _flip(output, 31);
+        vm.recordLogs();
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof);
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, wrong, proof);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertEq(logs.length, 2, "two records");
+        for (uint256 i; i < 2; ++i) {
+            Vm.Log memory l = logs[i];
+            assertEq(l.emitter, address(rpol));
+            assertEq(l.topics[0], RecordedProofPolicy.CheckRecorded.selector);
+            (bytes32 proofHash, bool valid, bytes memory logged) = abi.decode(l.data, (bytes32, bool, bytes));
+            bytes32 rebuilt = rpol.recordKey(l.topics[2], l.topics[3], proofHash);
+            assertEq(rebuilt, l.topics[1], "the log rebuilds its key");
+            assertEq(rpol.recorded(rebuilt), valid ? 1 : 2, "the key reads the recorded answer");
+            assertEq(valid, i == 0, "the real output is valid, the changed one invalid");
+            assertEq(proofHash, keccak256(abi.encode(logged, proof)), "the logged output is the recorded one");
+        }
     }
 
     /// A valid record is about one commitment. A payment whose salt binds another commitment is not
@@ -388,7 +414,7 @@ contract RecordedProofPolicyGasTest is RecordedProofPolicyGasBase {
         _log("recordCheck, a fresh record", rec);
         _log("captureWithPolicy, hash-only policyData, steady", cap);
         emit log_named_uint("recordCheck + captureWithPolicy", rec.total + cap.total);
-        assertLe(rec.total, 727_300, "pin: measured 727,040");
+        assertLe(rec.total, 727_600, "pin: measured 727,324");
         assertLe(cap.total, 74_500, "pin: measured 74,270");
     }
 }

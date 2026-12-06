@@ -51,9 +51,17 @@ contract RecordedProofPolicy is ICapturePolicyStatus {
         bytes32 proofHash; // keccak256(abi.encode(output, proof))
     }
 
-    /// @notice A result was recorded. The output travels here, not in the capture.
+    /// @notice A result was recorded. The output travels here, not in the capture. `proofHash` is
+    /// `keccak256(abi.encode(output, proof))`, so the log alone rebuilds the key:
+    /// `recordKey(verifierId, inputCommitment, proofHash)`. ERC-8535's `IProofCheckRecord` event, as of
+    /// pull request 2297 at `c7a5c353`.
     event CheckRecorded(
-        bytes32 indexed key, bytes32 indexed verifierId, bytes32 indexed inputCommitment, bool valid, bytes output
+        bytes32 indexed key,
+        bytes32 indexed verifierId,
+        bytes32 indexed inputCommitment,
+        bytes32 proofHash,
+        bool valid,
+        bytes output
     );
 
     constructor(IVerifierRegistry registry_) {
@@ -78,7 +86,8 @@ contract RecordedProofPolicy is ICapturePolicyStatus {
         bytes calldata output,
         bytes calldata proof
     ) external returns (ProofStatus) {
-        bytes32 key = recordKey(verifierId, inputCommitment, keccak256(abi.encode(output, proof)));
+        bytes32 proofHash = keccak256(abi.encode(output, proof));
+        bytes32 key = recordKey(verifierId, inputCommitment, proofHash);
         uint8 r = recorded[key];
         if (r == VALID) return ProofStatus.Valid;
         if (r == INVALID) return ProofStatus.Invalid;
@@ -90,7 +99,7 @@ contract RecordedProofPolicy is ICapturePolicyStatus {
         if (s == ProofStatus.Unverifiable) return s;
         bool valid = s == ProofStatus.Valid;
         recorded[key] = valid ? VALID : INVALID;
-        emit CheckRecorded(key, verifierId, inputCommitment, valid, output);
+        emit CheckRecorded(key, verifierId, inputCommitment, proofHash, valid, output);
         return s;
     }
 

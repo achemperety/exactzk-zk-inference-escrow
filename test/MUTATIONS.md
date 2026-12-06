@@ -922,7 +922,7 @@ Run on 2026-11-25 on the Mac, EZKL 23.0.5. Unmutated, the script exits 0: the co
 
 ## The two-step route of the auth-capture profile: `RecordedProofPolicy` (`test/experimental/hash-policy/`)
 
-Run on 2026-11-25. 12 mutations of `RecordedProofPolicy.sol`, run with `--match-path 'test/experimental/hash-policy/*.t.sol'` and restored byte for byte afterwards. All were caught. `setUp` in a row is the gas suite's: under HP10 its own capture is refused. HP11 and HP12 were run when the route was merged as the profile's option, to show the two gas pins of `test_gas_record_check_then_capture_steady` (728,200 and 74,600) fail; every behaviour test passes under both.
+Run on 2026-11-25. 12 mutations of `RecordedProofPolicy.sol`, run with `--match-path 'test/experimental/hash-policy/*.t.sol'` and restored byte for byte afterwards. All were caught. `setUp` in a row is the gas suite's: under HP10 its own capture is refused. HP11 and HP12 were run when the route was merged as the profile's option, to show the two gas pins of `test_gas_record_check_then_capture_steady` (728,200 and 74,600) fail; every behaviour test passes under both. HP13 was added on 2026-12-06, when the record event took `proofHash` from ERC-8535 (pull request 2297 at `c7a5c353`), and HP9 was run again then.
 
 | Id | Deliberate breakage | Tests that failed |
 |---|---|---|
@@ -934,10 +934,11 @@ Run on 2026-11-25. 12 mutations of `RecordedProofPolicy.sol`, run with `--match-
 | HP6 | the salt is not compared | 1: `test_terms_the_payer_did_not_sign_are_denied_even_with_a_valid_record` |
 | HP7 | the policy address is not checked | 1: `test_a_salt_bound_to_another_policy_is_denied` |
 | HP8 | a stored result is checked again instead of returned | 1: `test_a_record_never_changes` |
-| HP9 | the record event without the output | 1: `test_anyone_records_anyone_captures_and_the_output_is_in_the_record_event` |
+| HP9 | the record event without the output | 2 (re-run 2026-12-06, with `proofHash` in the event): `test_anyone_records_anyone_captures_and_the_output_is_in_the_record_event`, `test_the_key_can_be_rebuilt_from_the_log_alone` |
 | HP10 | the record key hashes the proof without the output | 4: `setUp`, `test_a_proof_can_be_presented_again_after_verifier_unavailable`, `test_a_recorded_invalid_proof_is_proof_invalid_and_does_not_block_the_real_one`, `test_anyone_records_anyone_captures_and_the_output_is_in_the_record_event` |
 | HP11 | `recordCheck` writes a second storage slot | 1: `test_gas_record_check_then_capture_steady` (`recordCheck` 730,172 > 728,200) |
 | HP12 | the policy hook also reads the registry entry | 1: `test_gas_record_check_then_capture_steady` (capture 88,917 > 74,600) |
+| HP13 | the record event carries a zero `proofHash` (2026-12-06) | 2: `test_anyone_records_anyone_captures_and_the_output_is_in_the_record_event`, `test_the_key_can_be_rebuilt_from_the_log_alone` |
 
 ## Out of gas is never Invalid (`ProofCheck`, `Halo2EzklAdapterV2`; docs/known-issues/2026-11-out-of-gas-as-invalid.md)
 
