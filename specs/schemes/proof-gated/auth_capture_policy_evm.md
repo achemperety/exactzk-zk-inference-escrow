@@ -76,7 +76,7 @@ Neither proof failure ends the authorization; both refuse only this attempt. A h
 
 Example: a hold of 1 USDC with a capture deadline one hour away. A capture with a tampered proof reverts with `ProofInvalid`. A capture while the verifier's code differs from the registered code reverts with `VerifierUnavailable`. One second before the deadline, the valid proof captures the whole hold. From the deadline on, no proof captures and the payer reclaims.
 
-A transaction that cannot give the verifier its gas allowance reverts with `InsufficientGasForVerifier(uint256 required, uint256 available)` before any status is formed ([proof_condition.md](./proof_condition.md#core-properties), property 8). That is not a refusal. A facilitator MUST raise its gas limit and MUST NOT report the proof invalid.
+A transaction that cannot give the verifier the gas named for the check reverts with `InsufficientGasForVerifier(uint256 verifyGas, uint256 available)` before any status is formed ([proof_condition.md](./proof_condition.md#core-properties), property 8). A check named with less gas than its entry's floor reverts with `GasBelowMinimum(uint256 minVerifyGas, uint256 verifyGas)`, also before any status. Neither is a refusal. A facilitator MUST raise its gas limit and MUST NOT report the proof invalid.
 
 ## The proof policy
 
@@ -107,6 +107,9 @@ struct ProofData {
     bytes32 verifierId;
     bytes32 inputCommitment;
     VerifierEntry entry;          // the registered entry of verifierId
+    address adapter;              // a live copy of the entry's adapter, chosen by the presenter
+    address target;               // a live copy of the entry's verifier, or zero if the entry has none
+    uint256 verifyGas;            // gas handed to the adapter; at least entry.minVerifyGas
     bytes output;                 // the circuit's public output, entry.outputSize bytes
     bytes proof;
 }
@@ -117,7 +120,7 @@ The policy, in order:
 1. Answers `"Denied"` unless `policy` is zero or the policy's own address, and unless the salt recomputed from the first four fields equals `paymentInfo.salt`.
 2. Checks the proof against the registry entry ([reference_evm.md](./reference_evm.md#verifier-registry)) and answers `"Authorized"`, `"ProofInvalid"` or `"VerifierUnavailable"`.
 
-It reverts only when `policyData` is not an encoding of `ProofData`, and with `InsufficientGasForVerifier`. It has no owner and no storage. Reference: `src/ProofCapturePolicy.sol`.
+It reverts only when `policyData` is not an encoding of `ProofData`, with `GasBelowMinimum` when `verifyGas` is below the entry's floor, and with `InsufficientGasForVerifier`. It has no owner and no storage. Reference: `src/ProofCapturePolicy.sol`.
 
 ### Under the `"policy"` type
 
@@ -151,8 +154,10 @@ The one-step route above is this profile's route. A policy MAY instead split it 
 ### The record
 
 ```solidity
-function recordCheck(bytes32 verifierId, bytes32 inputCommitment, bytes calldata output, bytes calldata proof)
-    external returns (ProofStatus);
+function recordCheck(
+    bytes32 verifierId, address adapter, address target, uint256 verifyGas,
+    bytes32 inputCommitment, bytes calldata output, bytes calldata proof
+) external returns (ProofStatus);
 
 event CheckRecorded(
     bytes32 indexed key, bytes32 indexed verifierId, bytes32 indexed inputCommitment, bytes32 proofHash, bool valid, bytes output
@@ -168,7 +173,7 @@ key       = keccak256(abi.encode(verifierId, inputCommitment, proofHash))
 - Only `Valid` and `Invalid` MUST be recorded. A check that ends `Unverifiable` MUST store nothing, so the same proof can be presented again once it can be checked ([core property 1](./proof_condition.md#core-properties)).
 - A recorded result MUST NOT change. A call for a key already recorded returns the stored result without checking again; a registered entry's code cannot change ([property 9](./proof_condition.md#core-properties)), so a second check would give the same answer.
 - The record's event MUST carry the key and the output ([property 2](./proof_condition.md#core-properties)), and `proofHash`, so that the log alone rebuilds the key from its topics and data: ERC-8535's `CheckRecorded`, as of pull request 2297 at `c7a5c353`.
-- `recordCheck` MAY be open to anyone. It checks the proof against the registry entry as the one-step policy does, and reverts with `InsufficientGasForVerifier`, recording nothing, when it cannot give the verifier its allowance.
+- `recordCheck` MAY be open to anyone. It checks the proof against the registry entry as the one-step policy does, with the copies of its code and the gas its caller names. It reverts, recording nothing, with `GasBelowMinimum` when that gas is below the entry's floor and with `InsufficientGasForVerifier` when it cannot give the verifier that gas.
 
 ### What the policy reads on this route
 
@@ -201,11 +206,11 @@ Measured as in [Gas](#gas), steady. `recordCheck` writes a fresh record, as for 
 
 | Transaction | Test token | USDC |
 |---|---:|---:|
-| `recordCheck`, a fresh record | 727,888 | 727,888 |
+| `recordCheck`, a fresh record | 727,324 | 727,324 |
 | `captureWithPolicy`, `HashData` | 74,270 | 85,116 |
-| **Two steps** | **802,158** | **813,004** |
-| One step: `captureWithPolicy`, `ProofData` | 739,872 | 750,718 |
-| Difference | +62,286 | +62,286 |
+| **Two steps** | **801,594** | **812,440** |
+| One step: `captureWithPolicy`, `ProofData` | 740,761 | 751,607 |
+| Difference | +60,833 | +60,833 |
 
 Most of the difference is the second transaction's 21,000 and the new slot's 22,100, cold access included; the rest is the event carrying the output, the registry entry read inside `recordCheck`, and the policy's cold storage read at capture.
 
@@ -223,6 +228,7 @@ Two reasons are added to `auth-capture`'s list; the others are its own.
 |---|---|
 | `PolicyRefused(bytes32 status)` | By the word, through [Status words](#status-words) |
 | `InsufficientGasForVerifier(uint256,uint256)` | Not a refusal: raise the gas limit and simulate again |
+| `GasBelowMinimum(uint256,uint256)` | Not a refusal: name at least the entry's `minVerifyGas` and simulate again |
 
 ## Gas
 
@@ -230,12 +236,12 @@ Measured locally under the Osaka schedule with the real solo proof, every accoun
 
 | Transaction, steady | Test token | USDC | The same through `captureWithProof` |
 |---|---:|---:|---:|
-| `authorize` | 126,385 | 148,643 | 126,385; 148,600 |
-| `captureWithPolicy` | 739,872 | 750,718 | 735,804; 746,650 |
-| `authorize` + capture | 866,257 | 899,361 | 862,189; 895,250 |
-| `chargeWithPolicy` | 816,774 | 841,355 | 812,420; 836,981 |
+| `authorize` | 126,408 | 148,631 | 126,355; 148,582 |
+| `captureWithPolicy` | 740,761 | 751,607 | 736,251; 747,097 |
+| `authorize` + capture | 867,169 | 900,238 | 862,606; 895,679 |
+| `chargeWithPolicy` | 817,639 | 842,231 | 812,965; 837,569 |
 
-The reason-returning policy costs about 4,100 gas more per payment than the [terms-authorizer operator](./reference_evm.md#the-terms-authorizer-binding). For a capture with the test token, 584 of the 4,068 is call data (`policyData` is ABI-encoded inside a `bytes` argument and also names the two bound addresses) and 3,484 is execution (decoding into memory, and one more call, into the policy). 577,544 of each capture is the generated verifier.
+The reason-returning policy costs about 4,500 to 4,700 gas more per payment than the [terms-authorizer operator](./reference_evm.md#the-terms-authorizer-binding). For a capture with the test token, 572 of the 4,510 is call data (`policyData` is ABI-encoded inside a `bytes` argument and also names the two bound addresses) and 3,938 is execution (decoding into memory, and one more call, into the policy). 577,544 of each capture is the generated verifier.
 
 ## Security considerations
 
@@ -258,3 +264,4 @@ The reason-returning policy costs about 4,100 gas more per payment than the [ter
 |---|---|---|---|
 | v0.2 | 2026-11-25 | First draft of the profile | @achemperety |
 | v0.3 | 2026-11-25 | Optional two-step route: a recorded check, opened by its key; one step stays the profile's route | @achemperety |
+| v0.4 | 2026-12-06 | ERC-8535 entries as of v3.2: `ProofData` and `recordCheck` carry the presenter's adapter, target and gas, and `GasBelowMinimum` is listed; the record's event carries `proofHash`. Figures re-measured | @achemperety |

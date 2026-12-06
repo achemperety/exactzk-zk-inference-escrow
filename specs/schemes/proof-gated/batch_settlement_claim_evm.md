@@ -34,7 +34,7 @@ CommitmentRoot(bytes32 channelId,bytes32 verifierId,bytes32 root,uint32 count,ui
 
 **The tree.** Leaf *i* is `keccak256(abi.encode(LEAF_TAG, i, commitment_i, payee_i))`, with `LEAF_TAG = keccak256("x402.proof-claim-gate.leaf.v1")`. A batch may name a different payee for each request. Leaves past `count` are zero, up to the next power of two. A node is `keccak256(left ‖ right)`. The path runs from the leaf up, and bit *j* of the position says whether the node at height *j* is a right child. The path length must be exactly the tree's depth.
 
-**A claim**, `claimWithProof(voucherClaim, rootTerms, rootSignature, leaf, inclusion, entry, output, proof)`, open to anyone, with `leaf = Leaf{bytes32 inputCommitment, address payee}` and `inclusion = Inclusion{uint32 position, bytes32[] path}`:
+**A claim**, `claimWithProof(voucherClaim, rootTerms, rootSignature, leaf, inclusion, entry, adapter, target, verifyGas, output, proof)`, open to anyone, with `leaf = Leaf{bytes32 inputCommitment, address payee}` and `inclusion = Inclusion{uint32 position, bytes32[] path}`:
 1. The channel's `receiver` and `receiverAuthorizer` must both be the gate.
 2. The root signature verifies for the channel id the gate computes from the voucher's channel.
 3. `position < count`, and the path opens the root at that position for that leaf. A leaf with any other payee does not open it (`InclusionInvalid()`).
@@ -56,10 +56,10 @@ The caller is not checked anywhere, and nothing stays with the gate after a clai
 
 | | Gas |
 |---|---:|
-| `claimWithProof`, the channel's first claim | 841,297 |
-| `claimWithProof`, steady (second batch on the channel) | 793,491 |
+| `claimWithProof`, the channel's first claim | 841,871 |
+| `claimWithProof`, steady (second batch on the channel) | 794,077 |
 
-Paying the payee in the claim costs 24,281 gas more than v0.2's claim, which left the funds with the gate for a separate payout. One proof per request costs about what a native one-transaction payment does (768,174 with USDC). The saving batching promises needs one proof over several lanes with several inclusions, which the prototype does not do.
+Paying the payee in the claim cost 24,281 gas more than v0.2's claim, which left the funds with the gate for a separate payout, when both were measured on 2026-11-25. One proof per request costs about what a native one-transaction payment does (768,581 with USDC). The saving batching promises needs one proof over several lanes with several inclusions, which the prototype does not do.
 
 ## What the prototype found
 
@@ -88,3 +88,4 @@ Paying the payee in the claim costs 24,281 gas more than v0.2's claim, which lef
 |---|---|---|---|
 | v0.2 | 2026-11-25 | Proposal and prototype | @achemperety |
 | v0.3 | 2026-11-25 | Each request's leaf names its payee; the claim takes the signed leaf as one struct and has no payout argument; the gate pays `leaf.payee` in the claim, one unit per proof; presenting stays permissionless; payees not stored on chain, with the reason; one root per batch decided, the voucher extension recorded as rejected | @achemperety |
+| v0.4 | 2026-12-06 | ERC-8535 entries as of v3.2: the claim carries the presenter's adapter, target and gas. Figures re-measured | @achemperety |

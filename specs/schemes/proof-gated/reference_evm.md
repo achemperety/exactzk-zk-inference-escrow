@@ -7,7 +7,7 @@ This file describes the contracts that realise the [proof condition](./proof_con
 | Contract | Role |
 |---|---|
 | `VerifierRegistry` | An append-only list of verifiers, each identified by a hash of its contents |
-| Proof-system adapters (`IProofVerifier`) | One per proof system, for example `Halo2EzklAdapter` for EZKL-generated Halo2 verifiers. Nothing above the adapter sees a proof system's own interface |
+| Proof-system adapters (`IProofAdapter`) | One per proof system, for example `Halo2EzklAdapterV4` for EZKL-generated Halo2 verifiers. Nothing above the adapter sees a proof system's own interface |
 | `ProofCheck` | The one place a proof is checked; returns Valid, Invalid or Unverifiable |
 | `SoloSettlement` | Native: one payment per proof, in one transaction (`settle`) or through a lock (`open`, then `release` or `refund`) |
 | `ChannelSettlement` | Native: prepaid channels, one proof settles up to K requests |
@@ -20,26 +20,25 @@ The native contracts settle payments of their own, with their own wire format in
 
 ```solidity
 struct VerifierEntry {
-    address adapter;          // IProofVerifier
     uint32  lanes;            // statements per proof; 1 for a solo circuit
     uint32  outputSize;       // bytes of output per lane
-    uint32  verifyGas;        // gas handed to the adapter
-    address target;           // the system-specific verifier contract
-    bytes32 adapterCodeHash;  // EXTCODEHASH of adapter
-    bytes32 targetCodeHash;   // EXTCODEHASH of target
+    uint32  minVerifyGas;     // floor for the gas a check hands to the adapter
+    bytes32 adapterCodeHash;  // EXTCODEHASH of every copy of the adapter (IProofAdapter)
+    bytes32 targetCodeHash;   // EXTCODEHASH of every copy of the verifier; 0 if the adapter needs none
     bytes32 vkHash;           // keccak256 of the verifying key; declared, not enforced
     bytes32 emptyLane;        // commitment of a padding lane; 0 if none
 }
 verifierId = keccak256(abi.encode(adapter.proofSystem(), vkHash, targetCodeHash, adapterCodeHash,
-                                  lanes, outputSize, verifyGas, emptyLane))
+                                  lanes, outputSize, minVerifyGas, emptyLane))
+register(entry, adapter, target)   // copies whose code is checked; no address is stored
 ```
 
-- `register(entry)` is open to anyone and MUST revert if the id exists, if either account has no code or other code than declared, or if either account's code begins with `0xef0100` (an EIP-7702 delegation, whose code hash stays fixed while the code that runs lives elsewhere). Entries never change.
-- The id commits to code, not to addresses: whoever registers first chooses the deployed copies. Adapters and generated verifiers read no storage, so every copy behaves the same.
+- `register(entry, adapter, target)` is open to anyone and MUST revert if the id exists, if either account has no code or other code than declared (`target` is zero exactly when `targetCodeHash` is), or if either account's code begins with `0xef0100` (an EIP-7702 delegation, whose code hash stays fixed while the code that runs lives elsewhere). Entries never change.
+- The id commits to code, not to addresses, and the entry holds none: whoever presents a proof names live copies of the adapter and the verifier. Adapters and generated verifiers read no storage, so every copy behaves the same.
 - Every use MUST re-check both code hashes. A mismatch, an unknown id or an entry that does not hash to the registered one makes the proof **unverifiable**, not invalid.
-- The gas allowance is part of the id, so the same circuit with another allowance is another entry. A transaction MUST carry at least `verifyGas + verifyGas/63 + 5,000` gas at the check, or revert with `InsufficientGasForVerifier`. An adapter answer of one word equal to 1 means **valid**; one word equal to 0 with more than `verifyGas/16` of the allowance unspent means **invalid**; anything else (a revert, running out of gas, any other answer, or a 0 with `verifyGas/16` or less unspent) means **unverifiable**. An entry whose verifier nests calls that forward all their gas deeper than 4 below the adapter MUST NOT be registered, because running out of gas there leaves more than 1/16 unspent ([known issue](../../../docs/known-issues/2026-11-out-of-gas-as-invalid.md)).
+- The gas floor `minVerifyGas` is part of the id, so the same circuit with another floor is another entry. Whoever presents a proof names `verifyGas`, the gas handed to the adapter in full; below the floor the check reverts with `GasBelowMinimum`. A transaction MUST carry at least `verifyGas + verifyGas/63 + 5,000` gas at the check, or revert with `InsufficientGasForVerifier`. An adapter answer of one word equal to 1 means **valid**; one word equal to 0 with more than `verifyGas/16` of the allowance unspent means **invalid**; anything else (a revert, running out of gas, any other answer, or a 0 with `verifyGas/16` or less unspent) means **unverifiable**. An entry whose verifier nests calls that forward all their gas deeper than 4 below the adapter MUST NOT be registered, because running out of gas there leaves more than 1/16 unspent ([known issue](../../../docs/known-issues/2026-11-out-of-gas-as-invalid.md)).
 
-Example, the reference solo entry: `lanes` 1, `outputSize` 320, `verifyGas` 600,000, `targetCodeHash` `0x8cd0b80f…5f49`, `vkHash` `0x13cff042…4ff2`, `emptyLane` 0, id `0xc302c686…ff9b`.
+Example, the reference solo entry: `lanes` 1, `outputSize` 320, `minVerifyGas` 645,000, `adapterCodeHash` `0x913833d1…96f0`, `targetCodeHash` `0x8cd0b80f…5f49`, `vkHash` `0x13cff042…4ff2`, `emptyLane` 0, id `0x40936d83…0384`.
 
 ## What binds what
 
@@ -66,12 +65,12 @@ TYPEHASH  = keccak256("ProofGatedPayment(uint256 chainId,address settlement,addr
 
 | Call | Effect |
 |---|---|
-| `settle(terms, entry, validBefore, signature, output, proof)` | Proof checked, authorization collected, `payTo` paid, `Settled(requestId, verifierId, payTo, output)` |
+| `settle(terms, entry, adapter, target, verifyGas, validBefore, signature, output, proof)` | Proof checked, authorization collected, `payTo` paid, `Settled(requestId, verifierId, payTo, output)` |
 | `open(terms, validBefore, signature)` | Amount locked; `Opened` |
-| `release(terms, entry, output, proof)` | Proof checked up to `proveBy`; `payTo` paid; `Settled` |
+| `release(terms, entry, adapter, target, verifyGas, output, proof)` | Proof checked up to `proveBy`; `payTo` paid; `Settled` |
 | `refund(terms)`, by anyone after `proveBy` | Payer repaid; `Refunded` |
 
-`entry` is the registered entry, passed whole so the contract authenticates it with one storage read instead of six. The proof for the reference circuits is 3,840 bytes.
+`entry` is the registered entry, passed whole so the contract authenticates it with one storage read instead of five. `adapter` and `target` are live copies of its code and `verifyGas` is at least its `minVerifyGas`, all chosen by whoever submits. The proof for the reference circuits is 3,840 bytes.
 
 `ChannelSettlement` applies the condition to prepaid channels: a voucher per request, `Voucher(bytes32 channelId,uint48 seq,uint96 amount,uint96 cumAmount,bytes32 inputCommitment,uint40 proveBy)`, and `settleBatch` with one proof for up to K vouchers. `BatchSettled` carries one result per lane only after the proof verified ([property 7](./proof_condition.md#core-properties)). A channel's windows have floors: prove window ≥ 60 s, challenge window ≥ 300 s. Clients SHOULD default to 10 minutes and 24 hours, long enough to fill and prove a batch, and to answer a close request through an outage.
 
@@ -133,17 +132,18 @@ A failed check answers 402 with the failing `PAYMENT-RESPONSE` and no output. Ex
 
 ## Reference deployment
 
-Contracts from this repository's `src/`, on Base Sepolia (chain id 84532), deployed from a fresh account:
+Contracts from this repository's `src/` at `v3.2.0-testnet`, on Base Sepolia (chain id 84532), deployed on 2026-12-05 from a fresh account (`deployments/base-sepolia-v3.2.json`; verified sources linked from `docs/deployment-notes.md`):
 
 | Contract | Address |
 |---|---|
-| `VerifierRegistry` | `0xc754b4d635a1f4C67Bb09156aE078f648ae06cF1` |
-| `Halo2EzklAdapter` | `0x070d8A6485ea5a813E949FeB57BCE9b2d35a64a5` |
-| `SoloSettlement` | `0x0934cC0B3Fef6d8f9F8f87f40aFCfF59f668c729` |
-| `ChannelSettlement` | `0x93e8E5745dB6eAb0eAC16FF2Dbfdd78A0C55c56B` |
-| `AuthCaptureProofOperator` (escrow `0xf968…B19c`) | `0x039e3fFd1778bb91be2961b09999FDf58EcF68Ab` |
+| `VerifierRegistry` | `0x12D5776458E3764168aFb9BDf7A7aBBB75C42031` |
+| `Halo2EzklAdapterV4` | `0xa9C6c1B20cdB80c3f1e25f4B9C6bD8a1a4a3Ef7E` |
+| Generated verifiers, solo; K=8 | `0x3D3B119859265B494Bcf2E7a3Aa0cE07EBe058cc`; `0x30db03c20dcC2470f63Ff2814021266DdAe9ea3A` |
+| `SoloSettlement` | `0xd4B8A4CD6765903B011e5754B5fe2bdDa6f0528e` |
+| `ChannelSettlement` | `0x4374D67e8E224695985eb1d696f8406B735D65BD` |
+| `AuthCaptureProofOperator` (escrow `0xf968…B19c`) | `0x890B255CFf1bB055C40Ca0e5017105c5E50EcB87` |
 
-Registered: solo `0xc302c686…ff9b` (`verifyGas` 600,000) and K=8 `0xff34bcad…1107` (660,000). Measured on Base Sepolia with USDC: `settle` 766,226 gas; `open` + `release` 839,705; K=8 batch from one channel 860,315 (receipts in `measurements/2026-11-24-testnet/`). A TypeScript client and Python middleware are in `clients/`.
+Registered: solo `0x40936d83…0384` (`minVerifyGas` 645,000) and K=8 `0xcbd9f702…683a` (712,000), the ERC-8535 reference ids. v3.2 has not been measured on the testnet. v3.0's figures there, with USDC: `settle` 766,226 gas; `open` + `release` 839,705; K=8 batch from one channel 860,315 (receipts in `measurements/2026-11-24-testnet/`). A TypeScript client and Python middleware are in `clients/`.
 
 ## Gas baseline
 
@@ -151,12 +151,12 @@ Local, Osaka schedule, real proofs, every account cold, steady unless marked. US
 
 | Route | Gas |
 |---|---:|
-| Native, one transaction: `settle`, USDC | 768,174 |
-| Native, lock: `open` + `release`, USDC | 841,293 |
-| Native, channel: per request in a K=8 batch; K=16 | 113,661; 71,066 |
-| `auth-capture`, terms-authorizer operator: `authorize` + `captureWithProof`; `chargeWithProof`, USDC | 895,250; 836,981 |
-| `auth-capture`, proof policy: `authorize` + `captureWithPolicy`; `chargeWithPolicy`, USDC | 899,361; 841,355 |
-| `batch-settlement` gate (prototype): one claim, steady; the channel's first claim; test token, payee paid in the claim | 793,491; 841,297 |
+| Native, one transaction: `settle`, USDC | 768,581 |
+| Native, lock: `open` + `release`, USDC | 841,733 |
+| Native, channel: per request in a K=8 batch; K=16 | 113,774; 71,109 |
+| `auth-capture`, terms-authorizer operator: `authorize` + `captureWithProof`; `chargeWithProof`, USDC | 895,679; 837,569 |
+| `auth-capture`, proof policy: `authorize` + `captureWithPolicy`; `chargeWithPolicy`, USDC | 900,238; 842,231 |
+| `batch-settlement` gate (prototype): one claim, steady; the channel's first claim; test token, payee paid in the claim | 794,077; 841,871 |
 
 Of each solo-proof row, 577,544 is the generated verifier.
 
@@ -166,3 +166,4 @@ Of each solo-proof row, 577,544 is the generated verifier.
 |---|---|---|---|
 | v0.1 | 2026-11-24 | The EVM binding of the dedicated-scheme draft | @achemperety |
 | v0.2 | 2026-11-25 | The reference implementation and gas baseline of the proof condition; the dedicated scheme's wire format removed | @achemperety |
+| v0.3 | 2026-12-06 | ERC-8535 entries as of v3.2: seven fields with a gas floor, no addresses; the presenter names adapter, target and gas; the v3.2 deployment; gas baseline re-measured | @achemperety |

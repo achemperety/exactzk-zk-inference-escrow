@@ -4,7 +4,7 @@
 
 It splits the one-step capture in two:
 
-1. `recordCheck(verifierId, inputCommitment, output, proof)`, open to anyone, runs the proof check and stores `Valid` or `Invalid` under `keccak256(abi.encode(verifierId, inputCommitment, keccak256(abi.encode(output, proof))))`. A check that cannot run stores nothing, so the proof can be presented again once it can be checked. A stored result never changes.
+1. `recordCheck(verifierId, adapter, target, verifyGas, inputCommitment, output, proof)`, open to anyone, runs the proof check with the copies of the entry's code and the gas its caller names, and stores `Valid` or `Invalid` under `keccak256(abi.encode(verifierId, inputCommitment, keccak256(abi.encode(output, proof))))`. A check that cannot run stores nothing, so the proof can be presented again once it can be checked. A stored result never changes.
 2. The policy hook takes `policyData` with no proof in it: the salt's two addresses, `verifierId`, `inputCommitment`, and the hash of the output and the proof. Terms that do not open the payment's salt are `Denied`; no record is `VerifierUnavailable`, never `ProofInvalid`; a recorded `Invalid` is `ProofInvalid`; a recorded `Valid` is `Authorized`.
 
 The capture runs through the unchanged `PolicyCaptureOperator`.
@@ -19,11 +19,11 @@ Real solo proof, Osaka schedule, x402's escrow built from source, every account 
 
 | | Test token | USDC |
 |---|---:|---:|
-| `recordCheck`, a fresh record | 727,888 | 727,888 |
+| `recordCheck`, a fresh record | 727,324 | 727,324 |
 | `captureWithPolicy`, hash-only `policyData` | 74,270 | 85,116 |
-| **Two steps** | **802,158** | **813,004** |
-| One step: `captureWithPolicy` | 739,872 | 750,718 |
-| Difference | +62,286 | +62,286 |
+| **Two steps** | **801,594** | **812,440** |
+| One step: `captureWithPolicy` | 740,761 | 751,607 |
+| Difference | +60,833 | +60,833 |
 
 The difference is a second transaction (21,000), the new storage slot (22,100 with its cold access), the event carrying the output, the policy's cold storage read at capture, and the entry read from the registry inside `recordCheck`.
 
@@ -35,7 +35,7 @@ The difference is a second transaction (21,000), the new storage slot (22,100 wi
 
 ## Tests
 
-`RecordedProofPolicy.t.sol`: 9 behaviour tests, one gas test, and one opt-in USDC fork test. Mutations HP1–HP12 are in `test/MUTATIONS.md`; HP11 and HP12 guard the two gas pins.
+`RecordedProofPolicy.t.sol`: 11 behaviour tests, one gas test, and one opt-in USDC fork test. Mutations HP1–HP13 are in `test/MUTATIONS.md`; HP11 and HP12 guard the two gas pins.
 
     forge test --match-path 'test/experimental/hash-policy/*.t.sol' -vv
     FORK_RPC_URL=https://sepolia.base.org FORK_BLOCK=62638490 \

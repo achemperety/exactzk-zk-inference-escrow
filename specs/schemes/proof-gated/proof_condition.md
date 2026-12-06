@@ -30,7 +30,7 @@ A check of a proof ends in exactly one of three outcomes, and a host scheme MUST
 | Outcome | When | What it tells the client and the server |
 |---|---|---|
 | Valid | The registered verifier ran on the registered code and accepted | The condition holds |
-| Invalid | The registered verifier ran on the registered code and rejected the proof with more than 1/16 of its gas allowance unspent, or the output does not fit the entry | This proof will never pass |
+| Invalid | The registered verifier ran on the registered code and rejected the proof with more than 1/16 of the gas it was given unspent, or the output does not fit the entry | This proof will never pass |
 | Unverifiable | The check could not run or gave no definite answer: unknown entry, an entry that is not the registered one, code that is not the registered code, or a verifier that reverted, answered something else, or rejected with 1/16 of its allowance or less unspent, which cannot be told from running out of gas | Nothing was decided about the computation; the same proof may pass later |
 
 "Could not be checked" never becomes "invalid": [core property 1](#core-properties).
@@ -48,8 +48,8 @@ The words for these outcomes on the wire, and their `errorReason` values, are de
 5. **A refusal refuses one attempt.** A failed check MUST NOT end an authorization, a hold or a voucher. A hold stays capturable until the host scheme's capture deadline, and the client's exit after it is the host scheme's own: `reclaim` in `auth-capture`, the timed withdrawal in `batch-settlement`.
 6. **Terminal-only history.** What is recorded about a payment, or about one request in a batch, MUST be how it ended: settled against a proof; given back by the payee; returned to the client through the host scheme's exit. A payment that is never proven ends with nothing moved and nothing recorded about the proof, except, on the two-step route, the results of checks that someone chose to record.
 7. **Lane results describe requests.** When one proof covers several requests, the proof MUST be checked first and once. If it fails, the whole call MUST revert with one of the two errors of property 4. Only a call whose proof verified reports a result per lane, and that result is about the lane's request.
-8. **Full gas for the verifier.** The verifier MUST be given the full gas its registry entry names. A transaction that cannot supply it MUST revert as such, never report the proof invalid, so that a submitter cannot make a valid proof fail by under-funding it.
-9. **Content-addressed verifiers.** A registry entry MUST be immutable. Its identifier MUST commit to the proof system, the verifying-key hash, the code hashes of the adapter and the verifier, the shape of the statement and the gas allowance. The code MUST be checked against those hashes at registration and on every use. An account whose code is an EIP-7702 delegation MUST be refused.
+8. **Full gas for the verifier.** The verifier MUST be given in full the gas named for the check, which MUST be at least the floor its registry entry names. A transaction that cannot supply it MUST revert as such, never report the proof invalid, so that a submitter cannot make a valid proof fail by under-funding it.
+9. **Content-addressed verifiers.** A registry entry MUST be immutable. Its identifier MUST commit to the proof system, the verifying-key hash, the code hashes of the adapter and the verifier, the shape of the statement and the gas floor. The code MUST be checked against those hashes at registration and on every use. An account whose code is an EIP-7702 delegation MUST be refused.
 10. **Fresh client randomness.** The client MUST draw fresh randomness into its input commitment after the server has named the verifier, and MUST refuse terms whose verifier differs from the one first offered.
 11. **The host's guarantees stand.** The condition MUST NOT weaken the host scheme's fund safety or replay protection: at most the signed amount moves, only to the signed recipient, and each client authorization is usable once.
 
@@ -66,7 +66,7 @@ Example of properties 3, 4 and 5 together: a third party submits a tampered proo
 | What the client signs that binds the terms | `PaymentInfo.salt`, through a salt nonce derived from the terms | A root over the batch's input commitments and payees | The terms, as the payment's id |
 | Client | Must derive the salt nonce from the terms | Must sign the root | Proof-aware client |
 | Runs today | Through a `"custom"` operator fixed to the policy | As a prototype, locally | Deployed on a testnet |
-| Measured (local; [details](./reference_evm.md#gas-baseline)) | 899,361 gas for `authorize` + capture, 841,355 for a charge (USDC) | 793,491 gas per claim, steady, payee paid in the claim (test token) | 768,174 for one-transaction `settle` (USDC) |
+| Measured (local; [details](./reference_evm.md#gas-baseline)) | 900,238 gas for `authorize` + capture, 842,231 for a charge (USDC) | 794,077 gas per claim, steady, payee paid in the claim (test token) | 768,581 for one-transaction `settle` (USDC) |
 
 ## Model identity
 
@@ -92,7 +92,7 @@ What the mapping does not settle:
 ### What a host binding specifies
 
 Every binding of the condition to a host scheme on a network MUST specify:
-1. **Registry**: entries, identifiers, code checks, gas allowance.
+1. **Registry**: entries, identifiers, code checks, the gas floor and the gas named for a check.
 2. **Statement encoding**: how commitments and outputs reach the verifier.
 3. **Binding**: what the client signs, inside the host scheme's own signature, that fixes the verifier and the input commitment.
 4. **Check**: which call runs the proof check, and how the movement of funds and the output are tied to it, per route of property 2: one transaction, or a record read by its key.
@@ -115,3 +115,4 @@ Every binding of the condition to a host scheme on a network MUST specify:
 | v0.2 | 2026-11-25 | Shape (a): a policy profile for `auth-capture` with a reason-returning check, a claim-condition proposal for `batch-settlement`; the native contracts kept as reference and gas baseline | @achemperety |
 | v0.3 | 2026-11-25 | "Could not be checked never becomes `ProofInvalid`" moved to core property 1, the others renumbered; `batch-settlement` proposal: a payee in each request, one root per batch | @achemperety |
 | v0.4 | 2026-11-25 | Property 2 stated per route, one step and two steps; properties 4 and 6 and the host binding's check item read with the two-step route | @achemperety |
+| v0.5 | 2026-12-06 | ERC-8535 entries as of v3.2: property 8 gives the verifier the gas named for the check, at least its entry's floor; property 9's identifier commits to that floor. Figures re-measured | @achemperety |
