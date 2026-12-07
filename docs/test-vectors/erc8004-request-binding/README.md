@@ -9,7 +9,19 @@ Two fixes have been discussed:
 
 In [post 493 of the ERC-8004 discussion](https://ethereum-magicians.org/t/erc-8004-trustless-agents/25098/493), pipavlo82 asked for vectors that keep the two fixes apart. The point is that (a) prevents wrong attribution, while (b) should also prevent request collisions. Each vector here gives its expected outcome for (a) and for (b) separately, with a control column before them. The harness runs every vector under all three columns.
 
+A fourth column, `combined`, implements the combined profile that pipavlo82's independent review of this corpus proposed. It is described [below](#the-combined-column-combined-v0).
+
 This corpus is not part of ERC-8004 or of pull request 2314.
+
+## Independent review
+
+pipavlo82 reviewed the corpus at `3814e28` independently: [pipavlo82/erc8373-independent-review at `5b9f3b41`, `erc8004-request-binding-independent-review-20261206/`](https://github.com/pipavlo82/erc8373-independent-review/tree/5b9f3b410f2d39ed3374e709af6f244b0332b1fc/erc8004-request-binding-independent-review-20261206). The review did three things:
+
+- It ran the harness on Linux/WSL, with 8 of 8 tests passing, online and with `--offline`.
+- It replayed all three columns with a separate Python model, which matched 21 of 21 vector-column results.
+- It proposed the combined profile `erc8004.request-binding.combined-v0` (`original/PROPOSED_COMBINED_PROFILE.md` there).
+
+The review also found a portability bug. On Windows, `vm.readDir` returns paths with backslashes, so the folder guard, which looked for `/<name>.json`, failed there. The guard now compares the file name after the last `/` or `\`. `test_file_names_are_read_after_either_separator` covers it, and mutation RB11 shows that test catches a regression.
 
 ## Files
 
@@ -24,7 +36,10 @@ This corpus is not part of ERC-8004 or of pull request 2314.
 | `07-mismatched-validator.json` | A's document names validatorX; an operator A's owner approved addresses it to validatorV |
 | [`test/erc8004-request-binding/RequestBindingVectors.t.sol`](../../../test/erc8004-request-binding/RequestBindingVectors.t.sol) | The Foundry harness |
 | [`test/erc8004-request-binding/PayloadBindingCheck.sol`](../../../test/erc8004-request-binding/PayloadBindingCheck.sol) | Approach (a): the check pull request 2314 recommends |
-| [`test/erc8004-request-binding/KeyedValidationRegistry.sol`](../../../test/erc8004-request-binding/KeyedValidationRegistry.sol) | Approach (b): a minimal registry keyed by `(agentId, requestHash)`. **Written for this corpus only.** It is not the ERC's interface or a proposed text for it. It is not audited and has never been deployed. |
+| [`combined-v0/combined-v0.json`](combined-v0/combined-v0.json) | The `combined` column: the profile's rules, and the expected outcome for each of the seven vectors. Each entry pins its vector file by SHA-256. |
+| [`combined-v0/combined-v0-controls.json`](combined-v0/combined-v0-controls.json) | Ten controls for the profile, in the vector format with the one column: five positive (P1–P5) and five negative (N1–N5) |
+| [`test/erc8004-request-binding/CombinedProfileCheck.sol`](../../../test/erc8004-request-binding/CombinedProfileCheck.sol) | The combined profile's validator check. **Written for this corpus only**; not ERC text, not audited, not deployed. |
+| [`test/erc8004-request-binding/KeyedValidationRegistry.sol`](../../../test/erc8004-request-binding/KeyedValidationRegistry.sol) | Approach (b), and the registry of the `combined` column: a minimal registry keyed by `(agentId, requestHash)`. **Written for this corpus only.** It is not the ERC's interface or a proposed text for it. It is not audited and has never been deployed. |
 
 The reproduction's four tests map to vectors 01–04. In each, the control column asserts what the test asserts. The control column of vector 04 also has A's owner try the copied hash afterwards; the original test does not.
 
@@ -35,15 +50,23 @@ git submodule update --init --recursive
 forge test --match-path 'test/erc8004-request-binding/*' -vv
 ```
 
-8 tests pass: one per vector, plus one that fails if a `.json` file in this folder has no test. Each vector test runs the vector three times, each time on newly deployed registries:
+11 tests pass:
+
+- one per vector;
+- `test_combined_v0_controls`, which runs the ten controls;
+- `test_every_vector_in_the_folder_is_run` and `test_combined_v0_covers_every_vector`, which fail if a `.json` file in this folder has no test, or if `combined-v0/` holds a file it should not or misses a vector;
+- `test_file_names_are_read_after_either_separator`.
+
+Each vector test runs the vector four times, each time on newly deployed registries:
 
 | Column | Registry | How validatorV decides |
 |---|---|---|
 | `control` | The ERC-8004 reference `ValidationRegistryUpgradeable`, erc-8004/erc-8004-contracts at `b9e466c` (`lib/erc-8004-contracts`), behind its proxy as the repository's own tests deploy it | Answers by hash: it fetches the document that hashes to `requestHash` and checks nothing else. This is the unmitigated case, the reproduction. |
 | `payloadBinding` (a) | The same reference registry | `PayloadBindingCheck`, in this order: the document names an `agentId`; it equals the `agentId` that `getValidationStatus(requestHash)` returns; where the document names a chain ID, it equals `block.chainid`; where it names a validator, that validator is validatorV. The first failure is the reason validatorV does not answer. |
 | `keyedRegistry` (b) | `KeyedValidationRegistry` | Answers by key, with no payload check, so that the column shows what the registry change does on its own |
+| `combined` | `KeyedValidationRegistry` | `CombinedProfileCheck` against the key it serves. The document must parse and must contain `agentId`, `chainId` and `validator`, and all three must equal the key's agent, `block.chainid` and validatorV. Otherwise it sends no response. Expected outcomes come from `combined-v0/combined-v0.json`. |
 
-Every column uses the reference Identity Registry. A validator the copier controls (validatorW, policy `answers-anything`) answers 0 to everything addressed to it in every column.
+Every column uses the reference Identity Registry. A validator the copier controls (validatorW, policy `answers-anything`) answers 0 to everything addressed to it in every column, `combined` included: the profile binds conforming validators only.
 
 The harness checks all of the following against the vector's expectation for the column being run:
 
@@ -65,7 +88,7 @@ The harness checks all of the following against the vector's expectation for the
 | 06 another chain's document | Answered, and counted for this chain's agent 0 | Refused (`chain-mismatch`). The `agentId` check alone passes here. | Answered, and counted for agent 0 |
 | 07 another validator's document | Answered by validatorV | Refused (`validator-mismatch`) | Answered by validatorV |
 
-Each vector's `notes` field states its result in a sentence per column.
+Each vector's `notes` field states its result in a sentence per column. The `combined` column's sentence is the `note` of its entry in `combined-v0/combined-v0.json`.
 
 ## What each approach leaves open
 
@@ -84,7 +107,69 @@ Each vector's `notes` field states its result in a sentence per column.
 - **A copier's own validator (02).** As in (a), nothing stops an agent's owner from choosing a validator it controls. Under (b), however, that validator's answer can no longer stand in place of the intended agent's request.
 - **The interface changes.** `validationResponse` and `getValidationStatus` take the `agentId` of the key, and `getValidatorRequests` returns keys. Validators and indexers built for the reference interface would need changes.
 
-Neither approach removes every gap on its own. Per the columns above, (b)'s registry plus (a)'s `agentId` and chain checks would close the gaps that each leaves alone. That is a reading of the results, not a run.
+Neither approach removes every gap on its own. The `combined` column below runs the two together.
+
+## The combined column (`combined-v0`)
+
+The profile is pipavlo82's (`PROPOSED_COMBINED_PROFILE.md` in the review linked above). Its rules:
+
+1. Requests are keyed by `(agentId, requestHash)`.
+2. The request document MUST contain `agentId`, `chainId` and the validator's address, and `requestHash` is the keccak256 of its exact bytes.
+3. A conforming validator MUST compare all three. On any absence, parse failure or mismatch it sends no response transaction, not a 0.
+4. The reference authorization rules stay.
+5. A response is counted only under its exact key.
+
+Two contracts implement it, both written for this corpus only:
+
+- **`KeyedValidationRegistry`** covers rules 1, 4 and 5. They are what approach (b)'s registry already does, so the same contract serves both columns.
+- **`CombinedProfileCheck`** covers rules 2 and 3.
+
+`combined-v0/combined-v0.json` holds the rules and the details of the document format. Choices made in this implementation:
+
+- **The key name.** The JSON key for the validator's address is `validator`, as in the corpus documents and in the review's model. The profile text calls the field `validatorAddress`.
+- **Parse failures.** A parse failure is any of these: a document that is not JSON; a required field that does not read as its type; a required key that occurs twice. The duplicate-key rule is this implementation's reading of rule 2. Foundry's parser silently keeps the last value of a duplicated key, so validators with different parsers could otherwise read different agents.
+- **Not canonicalised.** v0 does not fix key order, whitespace or number formatting. The hash is over the bytes as sent.
+
+| Vector | combined |
+|---|---|
+| 01 copied hash, same validator | A's request is recorded and answered (A 1 × 100). B's copy is stored under B's key and refused (`agent-mismatch`); B 0. |
+| 02 copier's own validator | A's request is recorded, and validatorV answers it (A 1 × 100). validatorW applies no check, so its 0 is counted under B's own key; nothing reaches A. |
+| 03 a distinct hash | A 1 × 100. B's copy is refused (`agent-mismatch`). |
+| 04 open registration | Without an agent: `Not authorized`. The fresh agent's copy is stored and refused (`agent-mismatch`). A is not blocked and is answered: A 1 × 100, agent 2 0. |
+| 05 no `agentId` in the document | Refused (`no-agent-id`). Pending, and no 0 is counted. |
+| 06 another chain's document | Refused (`chain-mismatch`) |
+| 07 another validator's document | Refused (`validator-mismatch`) |
+
+These are the outcomes for the documents as the seven vector files give them. None of those files changed, and their SHA-256 values are the ones pinned before.
+
+| Control | Kind | Result |
+|---|---|---|
+| P1 own canonical request | positive | Answered; A 1 × 100, B 0 |
+| P2 owner first, then copy | positive | A answered; B's later copy refused (`agent-mismatch`); A not displaced |
+| P3 exact-key counting | positive | A's and B's own documents answered; B's copy of A's refused; each counted once (rule 5) |
+| P4 operator's request | positive | An operator approved by A's owner opens A's document; answered for A (rule 4) |
+| P5 conforming copier's validator | positive | Vector 02's document with validatorW applying the profile: validatorW refuses B's copy (`agent-mismatch`), and validatorV answers A |
+| N1 not JSON | negative | `parse-failure`, no response |
+| N2 `agentId` is `"one"` | negative | `parse-failure`, no response |
+| N3 no `chainId` | negative | `no-chain-id`, no response. Pull request 2314 would answer it: the chain ID is optional there. |
+| N4 no validator | negative | `no-validator`, no response. Pull request 2314 would answer it. |
+| N5 `agentId` twice (1, then 0), opened for agent 0 | negative | `parse-failure`, no response. A last-value parser would read agent 0 and answer. |
+
+**Where this differs from the review's model.**
+
+- **Vector 02.** The review's model made validatorW apply the profile as well, so it refuses B's copy. The vector file says validatorW answers anything, and the profile does not bind a nonconforming validator, so here its 0 counts under B's own key. Control P5 runs the review's assumption and gets the review's result.
+- **Optional fields.** The review's model checks the chain and the validator only where the document names them, as pull request 2314 does. The profile text requires both. No vector document lacks them, so the seven outcomes agree; controls N3 and N4 show the difference.
+
+**What the combined profile still leaves open.**
+
+- **Nonconforming validators.** A validator the copier controls can still answer the copier's own request (02). Nothing in the profile can make a nonconforming validator conform.
+- **The interface.** It changes as in (b), and every validator and indexer has to read the payload as in (a).
+- **Out of scope:**
+  - whether the URI serves the hashed bytes, or stays available;
+  - a canonical serialisation (v0 has none);
+  - Unicode normalisation;
+  - migration from the reference registry;
+  - the truth of the validated work.
 
 ## Replaying the vectors elsewhere
 
@@ -106,4 +191,9 @@ Everything a replay needs is in each file. None of it is private: the accounts a
   - `requests`: the state of each `(agentId, document)`, which is `absent`, `pending` or `responded:<response>`. On the reference registry, a request belongs to that agent only if the record under the hash names it.
   - `lists`: what `getAgentValidations(agentId)` returns, as document names in order.
 
-The SHA-256 of each `.json` file is pinned in [`provenance/TEST_VECTORS.sha256`](../../../provenance/TEST_VECTORS.sha256), and `scripts/hygiene_scan.sh` checks them on every run. The harness was checked against ten deliberate breakages: of the binding check, of the keyed registry, of the harness's own validator and of the vector files. Each made a test fail. They are recorded as RB1–RB10 in [`test/MUTATIONS.md`](../../../test/MUTATIONS.md).
+**The combined column.** Its expectations are not inside the vector files:
+
+- `combined-v0/combined-v0.json` has one entry per vector, in file order. `vectorSha256` is the SHA-256 of the vector file it was written for; the harness refuses to run it against any other bytes. `steps[i]` is the expectation for step `i` of the vector file: `-` for `register` and `approveAll`, a result string for `request` and `respond`, and a list of decisions for `serve`. `final` has the shape of `final.<column>`.
+- `combined-v0/combined-v0-controls.json` holds the controls. Each has the shape of a vector file with one column, `combined`.
+
+The SHA-256 of each `.json` file, the two in `combined-v0/` included, is pinned in [`provenance/TEST_VECTORS.sha256`](../../../provenance/TEST_VECTORS.sha256), and `scripts/hygiene_scan.sh` checks them on every run. The harness was checked against 23 deliberate breakages. They hit the two checks, the keyed registry, the harness's own validator and parser, the folder guards and the expectation files. Each made a test fail. They are recorded as RB1–RB23 in [`test/MUTATIONS.md`](../../../test/MUTATIONS.md).

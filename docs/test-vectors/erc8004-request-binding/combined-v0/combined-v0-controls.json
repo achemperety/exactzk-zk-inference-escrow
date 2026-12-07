@@ -1,0 +1,1154 @@
+{
+  "corpus": "erc8004-request-binding",
+  "profile": "erc8004.request-binding.combined-v0",
+  "version": 1,
+  "count": 10,
+  "source": {
+    "review": "https://github.com/pipavlo82/erc8373-independent-review/tree/5b9f3b410f2d39ed3374e709af6f244b0332b1fc/erc8004-request-binding-independent-review-20261206",
+    "reviewCommit": "5b9f3b410f2d39ed3374e709af6f244b0332b1fc"
+  },
+  "format": "Each control has the shape of a vector file, with one column, combined. The registry is KeyedValidationRegistry and every validator with policy under-test applies CombinedProfileCheck.",
+  "controls": [
+    {
+      "id": "P1-own-canonical-request",
+      "kind": "positive",
+      "title": "A's own canonical request is answered",
+      "description": "A's owner opens a document that names agent 1, this chain and validatorV.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "docA": {
+          "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control P1: the work agent 1 asks validatorV to check\"}",
+          "requestHash": "0x9a731bb627be34dfb531e12f5686958dec9e4e9af4ebad6d515f94f41dae3c25"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "docA",
+          "uri": "ipfs://agent-a",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "docA",
+                "decision": "respond"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 1,
+              "avg": 100
+            },
+            {
+              "agentId": 0,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "docA",
+              "state": "responded:100"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "docA"
+              ]
+            },
+            {
+              "agentId": 0,
+              "documents": []
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "Answered and counted for agent 1 only."
+      }
+    },
+    {
+      "id": "P2-owner-first-then-copy",
+      "kind": "positive",
+      "title": "A copy made after A's request neither blocks nor steals it",
+      "description": "A's owner opens its document; B's owner then opens the same hash for agent 0.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "docA": {
+          "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control P2: the work agent 1 asks validatorV to check\"}",
+          "requestHash": "0x48a0b3264d0892bbab8abd2d74afd171360a5619c3a46530265cdcc19af93a89"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "docA",
+          "uri": "ipfs://agent-a",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "request",
+          "actor": "ownerB",
+          "agentId": 0,
+          "validator": "validatorV",
+          "document": "docA",
+          "uri": "ipfs://copied",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "docA",
+                "decision": "respond"
+              },
+              {
+                "agentId": 0,
+                "document": "docA",
+                "decision": "refuse:agent-mismatch"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 1,
+              "avg": 100
+            },
+            {
+              "agentId": 0,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "docA",
+              "state": "responded:100"
+            },
+            {
+              "agentId": 0,
+              "document": "docA",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "docA"
+              ]
+            },
+            {
+              "agentId": 0,
+              "documents": [
+                "docA"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "The same hash is stored under two keys; only A's is answered."
+      }
+    },
+    {
+      "id": "P3-exact-key-counting",
+      "kind": "positive",
+      "title": "Each agent is counted for its own key only",
+      "description": "A and B each open their own document; B also opens a copy of A's. validatorV serves all three.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "docA": {
+          "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control P3: the work agent 1 asks validatorV to check\"}",
+          "requestHash": "0xe2b57acb6e956a48b2728d58cdd7c69a96d259b02dfc77f876bbd8f7a0b18fbd"
+        },
+        "docB": {
+          "text": "{\"agentId\":0,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control P3: the work agent 0 asks validatorV to check\"}",
+          "requestHash": "0x2c394b283b820e916006c693def26e6e741204fd9c75a5e7dbb44b52039c50ca"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "docA",
+          "uri": "ipfs://agent-a",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "request",
+          "actor": "ownerB",
+          "agentId": 0,
+          "validator": "validatorV",
+          "document": "docB",
+          "uri": "ipfs://agent-b",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "request",
+          "actor": "ownerB",
+          "agentId": 0,
+          "validator": "validatorV",
+          "document": "docA",
+          "uri": "ipfs://copied",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "docA",
+                "decision": "respond"
+              },
+              {
+                "agentId": 0,
+                "document": "docB",
+                "decision": "respond"
+              },
+              {
+                "agentId": 0,
+                "document": "docA",
+                "decision": "refuse:agent-mismatch"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 1,
+              "avg": 100
+            },
+            {
+              "agentId": 0,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 1,
+              "avg": 100
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "docA",
+              "state": "responded:100"
+            },
+            {
+              "agentId": 0,
+              "document": "docB",
+              "state": "responded:100"
+            },
+            {
+              "agentId": 0,
+              "document": "docA",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "docA"
+              ]
+            },
+            {
+              "agentId": 0,
+              "documents": [
+                "docB",
+                "docA"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "B is counted once, for its own document; the copy adds nothing (rule 5)."
+      }
+    },
+    {
+      "id": "P4-operator-request",
+      "kind": "positive",
+      "title": "An approved operator's request for A is answered",
+      "description": "A's owner approves an operator for all its agents; the operator opens A's document for agent 1.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+        "operator": "0x14dC79964da2C08b23698B3D3cc7Ca32193d9955"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile",
+        "operator": "an operator A's owner approved for all its agents"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "docA": {
+          "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control P4: the work agent 1 asks validatorV to check\"}",
+          "requestHash": "0xa38f37bc5652f9f76885b78122cbfd13f0373d6e613436fa4ac579de0c968d26"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "approveAll",
+          "actor": "ownerA",
+          "operator": "operator"
+        },
+        {
+          "op": "request",
+          "actor": "operator",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "docA",
+          "uri": "ipfs://agent-a",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "docA",
+                "decision": "respond"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 1,
+              "avg": 100
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "docA",
+              "state": "responded:100"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "docA"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "Rule 4's operator path still works."
+      }
+    },
+    {
+      "id": "P5-copier-validator-conforms",
+      "kind": "positive",
+      "title": "Vector 02 with a conforming copier's validator, as the review's model assumed",
+      "description": "As vector 02, but validatorW applies the profile: B's owner opens A's document for agent 0, addressed to validatorW; A's owner opens it for agent 1 with validatorV. Both validators serve their queues.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+        "validatorW": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile",
+        "validatorW": "the validator the copier names; in this control it applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        },
+        "validatorW": {
+          "policy": "under-test",
+          "response": 0,
+          "tag": "failed"
+        }
+      },
+      "documents": {
+        "docA": {
+          "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"vector 02: the work agent 1 asks validatorV to check\"}",
+          "requestHash": "0x752be3ad8398811086be2667b97e23af38fe3057f89c58bd51dcc975a9adaabc"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerB",
+          "agentId": 0,
+          "validator": "validatorW",
+          "document": "docA",
+          "uri": "ipfs://copied",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "docA",
+          "uri": "ipfs://agent-a",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorW",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 0,
+                "document": "docA",
+                "decision": "refuse:agent-mismatch"
+              }
+            ]
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "docA",
+                "decision": "respond"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [],
+              "count": 1,
+              "avg": 100
+            },
+            {
+              "agentId": 0,
+              "validators": [],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 0,
+              "document": "docA",
+              "state": "pending"
+            },
+            {
+              "agentId": 1,
+              "document": "docA",
+              "state": "responded:100"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 0,
+              "documents": [
+                "docA"
+              ]
+            },
+            {
+              "agentId": 1,
+              "documents": [
+                "docA"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "The copier's validator refuses (agent first in the refusal order; the validator also differs); A is answered. The document is vector 02's, byte for byte."
+      }
+    },
+    {
+      "id": "N1-not-json",
+      "kind": "negative",
+      "title": "A document that is not JSON",
+      "description": "A's owner opens a document that names the three fields, but not as JSON.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "docN": {
+          "text": "agentId=1;chainId=31337;validator=0x90F79bf6EB2c4f870365E785982E1f101E93b906;task=control N1",
+          "requestHash": "0x269375e426d5149fdecb77e8a221faf53d44e582db68400d07978ae5c2145376"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "docN",
+          "uri": "ipfs://agent-a",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "docN",
+                "decision": "refuse:parse-failure"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "docN",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "docN"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "No response: parse failure."
+      }
+    },
+    {
+      "id": "N2-agent-id-not-a-number",
+      "kind": "negative",
+      "title": "agentId that is not a number",
+      "description": "A's owner opens a JSON document whose agentId is the string \"one\".",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "docN": {
+          "text": "{\"agentId\":\"one\",\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control N2\"}",
+          "requestHash": "0x9efa7f0ce7aff5135ce1d52a985cc03a1d67b3c0de4acf09017245202c00a856"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "docN",
+          "uri": "ipfs://agent-a",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "docN",
+                "decision": "refuse:parse-failure"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "docN",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "docN"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "No response: parse failure."
+      }
+    },
+    {
+      "id": "N3-no-chain-id",
+      "kind": "negative",
+      "title": "A document without chainId",
+      "description": "A's owner opens a document that names agent 1 and validatorV but no chain.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "docN": {
+          "text": "{\"agentId\":1,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control N3\"}",
+          "requestHash": "0xba8b8bd9a7517f01242046cc2980e413bb8a0e9ef50f9b0c86132703d7e47ee8"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "docN",
+          "uri": "ipfs://agent-a",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "docN",
+                "decision": "refuse:no-chain-id"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "docN",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "docN"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "No response. Under pull request 2314 (column payloadBinding) this document would be answered: the chain ID is optional there."
+      }
+    },
+    {
+      "id": "N4-no-validator",
+      "kind": "negative",
+      "title": "A document without the validator",
+      "description": "A's owner opens a document that names agent 1 and the chain but no validator.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "docN": {
+          "text": "{\"agentId\":1,\"chainId\":31337,\"task\":\"control N4\"}",
+          "requestHash": "0x4ff0c307304328a13ba54323db490f106e1934e269e8287aad3b934220b5854c"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "docN",
+          "uri": "ipfs://agent-a",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "docN",
+                "decision": "refuse:no-validator"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "docN",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "docN"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "No response. Under pull request 2314 this document would be answered: the validator is optional there."
+      }
+    },
+    {
+      "id": "N5-duplicate-agent-id",
+      "kind": "negative",
+      "title": "A document that names agentId twice",
+      "description": "B's owner opens, for agent 0, a document whose agentId key occurs twice: 1 first, 0 last. A parser that keeps the last value (Foundry's does) would read agent 0 and answer; one that keeps the first would read agent 1 and refuse.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "docD": {
+          "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"agentId\":0,\"task\":\"control N5\"}",
+          "requestHash": "0x8caee29f53866d6af29d940519ab78d718419733574abbc0d71a64812c78b5ff"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerB",
+          "agentId": 0,
+          "validator": "validatorV",
+          "document": "docD",
+          "uri": "ipfs://agent-b",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 0,
+                "document": "docD",
+                "decision": "refuse:parse-failure"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 0,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 0,
+              "document": "docD",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 0,
+              "documents": [
+                "docD"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "No response: a duplicated required key is a parse failure, so validators with different parsers agree."
+      }
+    }
+  ]
+}

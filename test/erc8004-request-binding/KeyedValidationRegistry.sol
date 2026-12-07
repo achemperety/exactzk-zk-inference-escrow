@@ -20,6 +20,11 @@ interface IIdentityRegistryView {
 /// - `getValidatorRequests` returns keys, since a hash alone no longer names a request.
 ///
 /// No upgradeability and no owner: the corpus needs the keying, nothing else.
+///
+/// It is also the registry of the corpus's `combined` column (profile
+/// `erc8004.request-binding.combined-v0`, combined-v0/ in the vector folder): that profile's
+/// registry rules (requests keyed by `(agentId, requestHash)`, the reference authorization kept,
+/// responses counted only under their exact key) are what this contract already does.
 contract KeyedValidationRegistry {
     event ValidationRequest(
         address indexed validatorAddress, uint256 indexed agentId, string requestURI, bytes32 indexed requestHash

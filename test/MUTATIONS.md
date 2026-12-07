@@ -1042,3 +1042,21 @@ Run on 2026-12-06. 10 breakages, each run with `--match-path 'test/erc8004-reque
 | RB8 | vector 01: the `payloadBinding` decision changed from `refuse:agent-mismatch` to `respond` | 1: `test_01_copied_hash_same_validator` | `payloadBinding: step 4, decision: refuse:agent-mismatch != respond` |
 | RB9 | vector 06: the document's chain ID changed from 1 to 2, the `requestHash` left as it was | 1: `test_06_mismatched_chain_id` | `requestHash of docC: 0xb3cf… != 0x62d2…` |
 | RB10 | an extra `zz-extra.json` in the vector folder | 1: `test_every_vector_in_the_folder_is_run` | `number of .json files in the folder: 8 != 7` |
+
+Run on 2026-12-07, after the harness took the independent review's portability fix and the `combined` column: RB11–RB23, the same way. All 13 were caught. RB10 was run again on the new harness, and is still caught by `test_every_vector_in_the_folder_is_run`. The messages of RB1–RB10 above are those of the 2026-12-06 harness; it now prefixes each with the vector's id. The 11 tests each fail under at least one mutation. `test_combined_v0_controls` stops at the first control that fails, so under RB14 and RB19 it names one control (P2 and N3), while P3 and P5, and N4, would also fail.
+
+| Id | Deliberate breakage | Tests that failed | Failure |
+|---|---|---|---|
+| RB11 | `_fileName` splits on `/` only (the Windows separator bug of the independent review) | 1: `test_file_names_are_read_after_either_separator` | `assertion failed: C:\repo\docs\…\01-x.json != 01-x.json` |
+| RB12 | `CombinedProfileCheck`: a missing `chainId` not refused | 1: `test_combined_v0_controls` | `N3-no-chain-id, combined: step 3, decision: refuse:chain-mismatch != refuse:no-chain-id` |
+| RB13 | `CombinedProfileCheck`: a missing validator not refused | 1: `test_combined_v0_controls` | `N4-no-validator, combined: step 3, decision: refuse:validator-mismatch != refuse:no-validator` |
+| RB14 | `CombinedProfileCheck`: `agentId` not compared with the key | 4: `test_01_copied_hash_same_validator`, `test_03_distinct_hash_recovers`, `test_04_open_registration`, `test_combined_v0_controls` | `01-copied-hash-same-validator, combined: step 4, decision: respond != refuse:agent-mismatch` |
+| RB15 | `CombinedProfileCheck`: the chain ID not compared | 1: `test_06_mismatched_chain_id` | `06-mismatched-chain-id, combined: step 3, decision: respond != refuse:chain-mismatch` |
+| RB16 | `CombinedProfileCheck`: the validator not compared | 1: `test_07_mismatched_validator` | `07-mismatched-validator, combined: step 4, decision: respond != refuse:validator-mismatch` |
+| RB17 | harness parser: duplicated required keys accepted | 1: `test_combined_v0_controls` | `N5-duplicate-agent-id, combined: step 3, decision: respond != refuse:parse-failure` |
+| RB18 | harness parser: a document that is not JSON read as an empty object | 1: `test_combined_v0_controls` | `N1-not-json, combined: step 3, decision: refuse:no-agent-id != refuse:parse-failure` |
+| RB19 | `combined` column applies pull request 2314's check (optional chain and validator) instead of the profile's | 1: `test_combined_v0_controls` | `N3-no-chain-id, combined: step 3, decision: respond != refuse:no-chain-id` |
+| RB20 | vector 01 changed by one byte (a `uri`), `combined-v0.json` left as it was | 1: `test_01_copied_hash_same_validator` | `combined-v0 was written for another version of this vector file: 0x6db6… != 0xc3c2…` |
+| RB21 | `combined-v0.json`, vector 01: a refusal changed to `respond` | 1: `test_01_copied_hash_same_validator` | `01-copied-hash-same-validator, combined: step 4, decision: refuse:agent-mismatch != respond` |
+| RB22 | `combined-v0-controls.json`: `count` 9 instead of 10 | 1: `test_combined_v0_controls` | `number of controls: 10 != 9` |
+| RB23 | an extra `zz-extra.json` in `combined-v0/` | 1: `test_combined_v0_covers_every_vector` | `number of .json files in combined-v0/: 3 != 2` |

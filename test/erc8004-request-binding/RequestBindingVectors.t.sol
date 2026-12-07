@@ -8,9 +8,10 @@ import {IdentityRegistryUpgradeable} from "lib/erc-8004-contracts/contracts/Iden
 import {ValidationRegistryUpgradeable} from "lib/erc-8004-contracts/contracts/ValidationRegistryUpgradeable.sol";
 import {KeyedValidationRegistry} from "./KeyedValidationRegistry.sol";
 import {PayloadBindingCheck, RequestDocument} from "./PayloadBindingCheck.sol";
+import {CombinedProfileCheck} from "./CombinedProfileCheck.sol";
 
 /// Runs every vector in docs/test-vectors/erc8004-request-binding/ (format and expected results in
-/// that folder's README) three times, each on fresh registries:
+/// that folder's README) four times, each on fresh registries:
 ///
 /// - `control`: the ERC-8004 reference Validation Registry (erc-8004/erc-8004-contracts at b9e466c,
 ///   `lib/erc-8004-contracts`) with a validator that answers by hash. This is the unmitigated case of
@@ -20,22 +21,40 @@ import {PayloadBindingCheck, RequestDocument} from "./PayloadBindingCheck.sol";
 /// - `keyedRegistry`, approach (b): `KeyedValidationRegistry`, written for this corpus, keyed by
 ///   `(agentId, requestHash)`; the validator answers by key, with no payload check, so that the
 ///   column shows what the registry change does on its own.
+/// - `combined`: the profile `erc8004.request-binding.combined-v0` from an independent review of this
+///   corpus: `KeyedValidationRegistry`, and a validator that applies `CombinedProfileCheck`. Its
+///   expected outcomes are not in the vector files but in `combined-v0/combined-v0.json`, which
+///   pins each vector file by SHA-256. Its controls, scenarios of their own, are in
+///   `combined-v0/combined-v0-controls.json`.
 ///
-/// The Identity Registry is the reference one in all three. A validator whose policy is
+/// The Identity Registry is the reference one in every column. A validator whose policy is
 /// `answers-anything` (one the copier controls) answers every request addressed to it in every
 /// column. Each step's result, each validator decision and the final state are compared with the
-/// vector's expectation for the column being run.
+/// expectation for the column being run.
 contract RequestBindingVectorsTest is Test {
     string internal constant DIR = "docs/test-vectors/erc8004-request-binding/";
+    string internal constant COMBINED_DIR = "docs/test-vectors/erc8004-request-binding/combined-v0/";
+    string internal constant COMBINED = "docs/test-vectors/erc8004-request-binding/combined-v0/combined-v0.json";
+    string internal constant CONTROLS =
+        "docs/test-vectors/erc8004-request-binding/combined-v0/combined-v0-controls.json";
 
     enum Setup {
         Control,
         PayloadBinding,
-        KeyedRegistry
+        KeyedRegistry,
+        Combined
     }
 
-    // State of the run in progress.
+    // State of the run in progress. The scenario (actors, documents, steps) is read from `json` under
+    // the JSON path prefix `root`. Expectations are read from `expJson`: under
+    // `<root>.steps[i].expect.<column>` and `<root>.final.<column>` when `inlineExpect`, otherwise
+    // under `<expRoot>.steps[i]` and `<expRoot>.final`.
     string internal json;
+    string internal root;
+    string internal expJson;
+    string internal expRoot;
+    bool internal inlineExpect;
+    string internal label;
     Setup internal setup;
     string internal column;
     IdentityRegistryUpgradeable internal identity;
@@ -58,57 +77,126 @@ contract RequestBindingVectorsTest is Test {
     }
 
     function test_01_copied_hash_same_validator() public {
-        _runVector(_names()[0]);
+        _runVector(0);
     }
 
     function test_02_copier_chosen_validator() public {
-        _runVector(_names()[1]);
+        _runVector(1);
     }
 
     function test_03_distinct_hash_recovers() public {
-        _runVector(_names()[2]);
+        _runVector(2);
     }
 
     function test_04_open_registration() public {
-        _runVector(_names()[3]);
+        _runVector(3);
     }
 
     function test_05_missing_agent_id() public {
-        _runVector(_names()[4]);
+        _runVector(4);
     }
 
     function test_06_mismatched_chain_id() public {
-        _runVector(_names()[5]);
+        _runVector(5);
     }
 
     function test_07_mismatched_validator() public {
-        _runVector(_names()[6]);
+        _runVector(6);
+    }
+
+    /// Every control of the combined profile, each on fresh registries, in the combined column only.
+    function test_combined_v0_controls() public {
+        string memory controls = vm.readFile(CONTROLS);
+        assertEq(vm.parseJsonString(controls, ".profile"), "erc8004.request-binding.combined-v0", "profile");
+        assertEq(vm.parseJsonUint(controls, ".version"), 1, "format version");
+        uint256 n;
+        for (; vm.keyExistsJson(controls, _at(".controls", n, "")); n++) {
+            json = controls;
+            root = _at(".controls", n, "");
+            expJson = controls;
+            inlineExpect = true;
+            label = vm.parseJsonString(controls, string.concat(root, ".id"));
+            _run(Setup.Combined, "combined");
+        }
+        assertEq(n, vm.parseJsonUint(controls, ".count"), "number of controls");
     }
 
     /// A vector added to the folder without a test above would never run.
     function test_every_vector_in_the_folder_is_run() public view {
-        string[] memory files = _jsonFiles();
+        string[] memory files = _jsonFiles(DIR);
         string[7] memory names = _names();
         assertEq(files.length, names.length, "number of .json files in the folder");
         for (uint256 i; i < names.length; i++) {
             bool found;
             for (uint256 j; j < files.length; j++) {
-                if (_endsWith(files[j], string.concat("/", names[i], ".json"))) found = true;
+                if (_eq(_fileName(files[j]), string.concat(names[i], ".json"))) found = true;
             }
             assertTrue(found, string.concat("missing vector file ", names[i]));
         }
     }
 
-    // ── one vector, three columns ────────────────────────────────────────────
+    /// The combined profile's folder holds its two files, and its outcome file covers the seven
+    /// vectors, in order.
+    function test_combined_v0_covers_every_vector() public view {
+        string[] memory files = _jsonFiles(COMBINED_DIR);
+        assertEq(files.length, 2, "number of .json files in combined-v0/");
+        for (uint256 j; j < files.length; j++) {
+            string memory f = _fileName(files[j]);
+            assertTrue(
+                _eq(f, "combined-v0.json") || _eq(f, "combined-v0-controls.json"), string.concat("unexpected file ", f)
+            );
+        }
+        string memory c = vm.readFile(COMBINED);
+        string[7] memory names = _names();
+        for (uint256 k; k < names.length; k++) {
+            assertEq(vm.parseJsonString(c, _at(".vectors", k, ".id")), names[k], "vector order");
+        }
+        assertFalse(vm.keyExistsJson(c, _at(".vectors", names.length, "")), "more vectors than files");
+    }
 
-    function _runVector(string memory name) internal {
-        json = vm.readFile(string.concat(DIR, name, ".json"));
+    /// The folder guard compares file names, whatever separator `vm.readDir` puts in the path
+    /// (Windows returns backslashes; reported in the independent review of this corpus).
+    function test_file_names_are_read_after_either_separator() public pure {
+        assertEq(_fileName("docs/test-vectors/erc8004-request-binding/01-x.json"), "01-x.json");
+        assertEq(_fileName("C:\\repo\\docs\\test-vectors\\erc8004-request-binding\\01-x.json"), "01-x.json");
+        assertEq(_fileName("C:\\repo/docs\\mixed/01-x.json"), "01-x.json");
+        assertEq(_fileName("01-x.json"), "01-x.json");
+    }
+
+    // ── one vector, four columns ─────────────────────────────────────────────
+
+    function _runVector(uint256 index) internal {
+        string memory name = _names()[index];
+        string memory path = string.concat(DIR, name, ".json");
+        json = vm.readFile(path);
+        root = "";
+        label = name;
         assertEq(vm.parseJsonString(json, ".corpus"), "erc8004-request-binding", "corpus");
         assertEq(vm.parseJsonUint(json, ".version"), 1, "format version");
         assertEq(vm.parseJsonString(json, ".id"), name, "id matches the file name");
+
+        expJson = json;
+        inlineExpect = true;
         _run(Setup.Control, "control");
         _run(Setup.PayloadBinding, "payloadBinding");
         _run(Setup.KeyedRegistry, "keyedRegistry");
+
+        // The combined column's expectations come from combined-v0.json, for exactly these bytes.
+        expJson = vm.readFile(COMBINED);
+        assertEq(vm.parseJsonString(expJson, ".profile"), "erc8004.request-binding.combined-v0", "profile");
+        expRoot = _at(".vectors", index, "");
+        assertEq(vm.parseJsonString(expJson, string.concat(expRoot, ".id")), name, "combined-v0 entry");
+        assertEq(
+            sha256(bytes(json)),
+            vm.parseJsonBytes32(expJson, string.concat(expRoot, ".vectorSha256")),
+            "combined-v0 was written for another version of this vector file"
+        );
+        uint256 steps;
+        while (vm.keyExistsJson(json, _at(".steps", steps, ""))) steps++;
+        assertTrue(vm.keyExistsJson(expJson, _at(string.concat(expRoot, ".steps"), steps - 1, "")), "too few steps");
+        assertFalse(vm.keyExistsJson(expJson, _at(string.concat(expRoot, ".steps"), steps, "")), "too many steps");
+        inlineExpect = false;
+        _run(Setup.Combined, "combined");
     }
 
     function _run(Setup s, string memory col) internal {
@@ -116,14 +204,14 @@ contract RequestBindingVectorsTest is Test {
         setup = s;
         column = col;
         (identity, refRegistry) = ReferenceDeploy.erc8004();
-        keyed = s == Setup.KeyedRegistry
+        keyed = s == Setup.KeyedRegistry || s == Setup.Combined
             ? new KeyedValidationRegistry(address(identity))
             : KeyedValidationRegistry(address(0));
-        vm.chainId(vm.parseJsonUint(json, ".chainId"));
+        vm.chainId(vm.parseJsonUint(json, _p(".chainId")));
         _checkDocuments();
 
-        for (uint256 i; vm.keyExistsJson(json, _at(".steps", i, "")); i++) {
-            string memory op = vm.parseJsonString(json, _at(".steps", i, ".op"));
+        for (uint256 i; vm.keyExistsJson(json, _at(_p(".steps"), i, "")); i++) {
+            string memory op = vm.parseJsonString(json, _at(_p(".steps"), i, ".op"));
             if (_eq(op, "register")) _register(i);
             else if (_eq(op, "approveAll")) _approveAll(i);
             else if (_eq(op, "request")) _request(i);
@@ -134,44 +222,48 @@ contract RequestBindingVectorsTest is Test {
         _checkFinalState();
     }
 
-    /// Every document hashes to the request hash the vector gives for it.
+    /// Every document hashes to the request hash the scenario gives for it.
     function _checkDocuments() internal view {
-        string[] memory docs = vm.parseJsonKeys(json, ".documents");
+        string[] memory docs = vm.parseJsonKeys(json, _p(".documents"));
         for (uint256 i; i < docs.length; i++) {
             assertEq(
                 keccak256(bytes(_docText(docs[i]))),
-                vm.parseJsonBytes32(json, string.concat(".documents.", docs[i], ".requestHash")),
-                string.concat("requestHash of ", docs[i])
+                vm.parseJsonBytes32(json, _p(string.concat(".documents.", docs[i], ".requestHash"))),
+                string.concat(label, ": requestHash of ", docs[i])
             );
         }
     }
 
     // ── steps ────────────────────────────────────────────────────────────────
 
+    function _step(uint256 i, string memory field) internal view returns (string memory) {
+        return vm.parseJsonString(json, _at(_p(".steps"), i, field));
+    }
+
     function _register(uint256 i) internal {
-        address actor = _actor(vm.parseJsonString(json, _at(".steps", i, ".actor")));
+        address actor = _actor(_step(i, ".actor"));
         vm.prank(actor);
         uint256 agentId = identity.register();
-        assertEq(agentId, vm.parseJsonUint(json, _at(".steps", i, ".agentId")), _msg(i, "agentId assigned"));
+        assertEq(agentId, vm.parseJsonUint(json, _at(_p(".steps"), i, ".agentId")), _msg(i, "agentId assigned"));
     }
 
     function _approveAll(uint256 i) internal {
-        address owner = _actor(vm.parseJsonString(json, _at(".steps", i, ".actor")));
-        address operator = _actor(vm.parseJsonString(json, _at(".steps", i, ".operator")));
+        address owner = _actor(_step(i, ".actor"));
+        address operator = _actor(_step(i, ".operator"));
         vm.prank(owner);
         identity.setApprovalForAll(operator, true);
     }
 
     function _request(uint256 i) internal {
-        address actor = _actor(vm.parseJsonString(json, _at(".steps", i, ".actor")));
-        address validator = _actor(vm.parseJsonString(json, _at(".steps", i, ".validator")));
-        uint256 agentId = vm.parseJsonUint(json, _at(".steps", i, ".agentId"));
-        bytes32 h = _docHash(vm.parseJsonString(json, _at(".steps", i, ".document")));
-        string memory uri = vm.parseJsonString(json, _at(".steps", i, ".uri"));
+        address actor = _actor(_step(i, ".actor"));
+        address validator = _actor(_step(i, ".validator"));
+        uint256 agentId = vm.parseJsonUint(json, _at(_p(".steps"), i, ".agentId"));
+        bytes32 h = _docHash(_step(i, ".document"));
+        string memory uri = _step(i, ".uri");
 
         string memory result;
         vm.prank(actor);
-        if (setup == Setup.KeyedRegistry) {
+        if (_keyedSetup()) {
             try keyed.validationRequest(validator, agentId, uri, h) {
                 result = "ok";
             } catch Error(string memory reason) {
@@ -188,52 +280,50 @@ contract RequestBindingVectorsTest is Test {
                 result = "revert:custom-error";
             }
         }
-        assertEq(
-            result, vm.parseJsonString(json, _at(".steps", i, string.concat(".expect.", column))), _msg(i, "request")
-        );
+        assertEq(result, vm.parseJsonString(expJson, _stepExpect(i)), _msg(i, "request"));
     }
 
     /// The validator handles, in the registry's order, every request addressed to it that it has not
     /// handled yet in this run, and decides for each whether to answer.
     function _serve(uint256 i) internal {
-        string memory name = vm.parseJsonString(json, _at(".steps", i, ".validator"));
+        string memory name = _step(i, ".validator");
         address v = _actor(name);
-        string memory policy = vm.parseJsonString(json, string.concat(".validators.", name, ".policy"));
-        uint8 response = uint8(vm.parseJsonUint(json, string.concat(".validators.", name, ".response")));
-        string memory tag = vm.parseJsonString(json, string.concat(".validators.", name, ".tag"));
+        string memory policy = vm.parseJsonString(json, _p(string.concat(".validators.", name, ".policy")));
+        uint8 response = uint8(vm.parseJsonUint(json, _p(string.concat(".validators.", name, ".response"))));
+        string memory tag = vm.parseJsonString(json, _p(string.concat(".validators.", name, ".tag")));
 
         (uint256[] memory agentIds, bytes32[] memory hashes) = _queue(v);
-        string memory expect = _at(".steps", i, string.concat(".expect.", column));
+        string memory expect = _stepExpect(i);
         uint256 k;
         for (uint256 q = served[runId][v]; q < hashes.length; q++) {
             string memory e = _at(expect, k, "");
-            assertTrue(vm.keyExistsJson(json, e), _msg(i, "more requests in the queue than expected"));
+            assertTrue(vm.keyExistsJson(expJson, e), _msg(i, "more requests in the queue than expected"));
             string memory doc = _docByHash(hashes[q]);
-            string memory decision = _decide(policy, v, hashes[q], doc);
+            string memory decision = _decide(policy, v, agentIds[q], hashes[q], doc);
             if (_eq(decision, "respond")) _respond(v, agentIds[q], hashes[q], response, tag);
 
-            assertEq(agentIds[q], vm.parseJsonUint(json, string.concat(e, ".agentId")), _msg(i, "queue agentId"));
-            assertEq(doc, vm.parseJsonString(json, string.concat(e, ".document")), _msg(i, "queue document"));
-            assertEq(decision, vm.parseJsonString(json, string.concat(e, ".decision")), _msg(i, "decision"));
+            assertEq(agentIds[q], vm.parseJsonUint(expJson, string.concat(e, ".agentId")), _msg(i, "queue agentId"));
+            assertEq(doc, vm.parseJsonString(expJson, string.concat(e, ".document")), _msg(i, "queue document"));
+            assertEq(decision, vm.parseJsonString(expJson, string.concat(e, ".decision")), _msg(i, "decision"));
             k++;
         }
-        assertFalse(vm.keyExistsJson(json, _at(expect, k, "")), _msg(i, "fewer requests in the queue than expected"));
+        assertFalse(vm.keyExistsJson(expJson, _at(expect, k, "")), _msg(i, "fewer requests in the queue than expected"));
         served[runId][v] = hashes.length;
     }
 
     /// The validator calls `validationResponse` for one request without consulting its policy, as
     /// in the original reproduction, to show whether the registry lets it answer at all.
     function _respondDirectly(uint256 i) internal {
-        string memory name = vm.parseJsonString(json, _at(".steps", i, ".validator"));
+        string memory name = _step(i, ".validator");
         address v = _actor(name);
-        uint256 agentId = vm.parseJsonUint(json, _at(".steps", i, ".agentId"));
-        bytes32 h = _docHash(vm.parseJsonString(json, _at(".steps", i, ".document")));
-        uint8 response = uint8(vm.parseJsonUint(json, string.concat(".validators.", name, ".response")));
-        string memory tag = vm.parseJsonString(json, string.concat(".validators.", name, ".tag"));
+        uint256 agentId = vm.parseJsonUint(json, _at(_p(".steps"), i, ".agentId"));
+        bytes32 h = _docHash(_step(i, ".document"));
+        uint8 response = uint8(vm.parseJsonUint(json, _p(string.concat(".validators.", name, ".response"))));
+        string memory tag = vm.parseJsonString(json, _p(string.concat(".validators.", name, ".tag")));
 
         string memory result;
         vm.prank(v);
-        if (setup == Setup.KeyedRegistry) {
+        if (_keyedSetup()) {
             try keyed.validationResponse(agentId, h, response, "", bytes32(0), tag) {
                 result = "ok";
             } catch Error(string memory reason) {
@@ -246,34 +336,38 @@ contract RequestBindingVectorsTest is Test {
                 result = string.concat("revert:", reason);
             }
         }
-        assertEq(
-            result, vm.parseJsonString(json, _at(".steps", i, string.concat(".expect.", column))), _msg(i, "respond")
-        );
+        assertEq(result, vm.parseJsonString(expJson, _stepExpect(i)), _msg(i, "respond"));
     }
 
-    function _decide(string memory policy, address v, bytes32 h, string memory doc)
+    function _decide(string memory policy, address v, uint256 keyAgentId, bytes32 h, string memory doc)
         internal
         view
-        returns (string memory)
+        returns (string memory r)
     {
         if (_eq(policy, "answers-anything")) return "respond";
         require(_eq(policy, "under-test"), string.concat("unknown policy ", policy));
-        // The document was found by its hash, so it matches the request hash; a validator that answers
-        // by hash checks nothing else.
-        if (setup != Setup.PayloadBinding) return "respond";
-        (, uint256 storedAgentId,,,,) = refRegistry.getValidationStatus(h);
-        string memory r = PayloadBindingCheck.refusal(_parse(doc), storedAgentId, block.chainid, v);
+        if (setup == Setup.PayloadBinding) {
+            (, uint256 storedAgentId,,,,) = refRegistry.getValidationStatus(h);
+            r = PayloadBindingCheck.refusal(_parse(doc), storedAgentId, block.chainid, v);
+        } else if (setup == Setup.Combined) {
+            (bool parsed, RequestDocument memory d) = _parseStrict(doc);
+            r = CombinedProfileCheck.refusal(parsed, d, keyAgentId, block.chainid, v);
+        } else {
+            // The document was found by its hash, so it matches the request hash; a validator that
+            // answers by hash or by key checks nothing else.
+            return "respond";
+        }
         return bytes(r).length == 0 ? "respond" : string.concat("refuse:", r);
     }
 
     function _respond(address v, uint256 agentId, bytes32 h, uint8 response, string memory tag) internal {
         vm.prank(v);
-        if (setup == Setup.KeyedRegistry) keyed.validationResponse(agentId, h, response, "", bytes32(0), tag);
+        if (_keyedSetup()) keyed.validationResponse(agentId, h, response, "", bytes32(0), tag);
         else refRegistry.validationResponse(h, response, "", bytes32(0), tag);
     }
 
     function _queue(address v) internal view returns (uint256[] memory agentIds, bytes32[] memory hashes) {
-        if (setup == Setup.KeyedRegistry) {
+        if (_keyedSetup()) {
             KeyedValidationRegistry.Key[] memory keys = keyed.getValidatorRequests(v);
             agentIds = new uint256[](keys.length);
             hashes = new bytes32[](keys.length);
@@ -292,41 +386,40 @@ contract RequestBindingVectorsTest is Test {
     // ── final state ──────────────────────────────────────────────────────────
 
     function _checkFinalState() internal view {
-        string memory base = string.concat(".final.", column);
+        string memory base = inlineExpect ? _p(string.concat(".final.", column)) : string.concat(expRoot, ".final");
 
-        for (uint256 i; vm.keyExistsJson(json, _at(string.concat(base, ".summaries"), i, "")); i++) {
+        for (uint256 i; vm.keyExistsJson(expJson, _at(string.concat(base, ".summaries"), i, "")); i++) {
             string memory e = _at(string.concat(base, ".summaries"), i, "");
-            uint256 agentId = vm.parseJsonUint(json, string.concat(e, ".agentId"));
+            uint256 agentId = vm.parseJsonUint(expJson, string.concat(e, ".agentId"));
             address[] memory validators = _actorList(string.concat(e, ".validators"));
-            (uint64 count, uint8 avg) = setup == Setup.KeyedRegistry
+            (uint64 count, uint8 avg) = _keyedSetup()
                 ? keyed.getSummary(agentId, validators, "")
                 : refRegistry.getSummary(agentId, validators, "");
-            string memory what = string.concat(column, ": summary of agent ", vm.toString(agentId));
-            assertEq(count, vm.parseJsonUint(json, string.concat(e, ".count")), string.concat(what, ", count"));
-            assertEq(avg, vm.parseJsonUint(json, string.concat(e, ".avg")), string.concat(what, ", average"));
+            string memory what = string.concat(_where(), "summary of agent ", vm.toString(agentId));
+            assertEq(count, vm.parseJsonUint(expJson, string.concat(e, ".count")), string.concat(what, ", count"));
+            assertEq(avg, vm.parseJsonUint(expJson, string.concat(e, ".avg")), string.concat(what, ", average"));
         }
 
-        for (uint256 i; vm.keyExistsJson(json, _at(string.concat(base, ".requests"), i, "")); i++) {
+        for (uint256 i; vm.keyExistsJson(expJson, _at(string.concat(base, ".requests"), i, "")); i++) {
             string memory e = _at(string.concat(base, ".requests"), i, "");
-            uint256 agentId = vm.parseJsonUint(json, string.concat(e, ".agentId"));
-            string memory doc = vm.parseJsonString(json, string.concat(e, ".document"));
+            uint256 agentId = vm.parseJsonUint(expJson, string.concat(e, ".agentId"));
+            string memory doc = vm.parseJsonString(expJson, string.concat(e, ".document"));
             assertEq(
                 _state(agentId, _docHash(doc)),
-                vm.parseJsonString(json, string.concat(e, ".state")),
-                string.concat(column, ": request of agent ", vm.toString(agentId), " for ", doc)
+                vm.parseJsonString(expJson, string.concat(e, ".state")),
+                string.concat(_where(), "request of agent ", vm.toString(agentId), " for ", doc)
             );
         }
 
-        for (uint256 i; vm.keyExistsJson(json, _at(string.concat(base, ".lists"), i, "")); i++) {
+        for (uint256 i; vm.keyExistsJson(expJson, _at(string.concat(base, ".lists"), i, "")); i++) {
             string memory e = _at(string.concat(base, ".lists"), i, "");
-            uint256 agentId = vm.parseJsonUint(json, string.concat(e, ".agentId"));
-            bytes32[] memory listed = setup == Setup.KeyedRegistry
-                ? keyed.getAgentValidations(agentId)
-                : refRegistry.getAgentValidations(agentId);
-            string memory what = string.concat(column, ": requests listed under agent ", vm.toString(agentId));
+            uint256 agentId = vm.parseJsonUint(expJson, string.concat(e, ".agentId"));
+            bytes32[] memory listed =
+                _keyedSetup() ? keyed.getAgentValidations(agentId) : refRegistry.getAgentValidations(agentId);
+            string memory what = string.concat(_where(), "requests listed under agent ", vm.toString(agentId));
             uint256 n;
-            for (; vm.keyExistsJson(json, _at(string.concat(e, ".documents"), n, "")); n++) {
-                string memory doc = vm.parseJsonString(json, _at(string.concat(e, ".documents"), n, ""));
+            for (; vm.keyExistsJson(expJson, _at(string.concat(e, ".documents"), n, "")); n++) {
+                string memory doc = vm.parseJsonString(expJson, _at(string.concat(e, ".documents"), n, ""));
                 assertTrue(n < listed.length, what);
                 assertEq(listed[n], _docHash(doc), what);
             }
@@ -341,7 +434,7 @@ contract RequestBindingVectorsTest is Test {
         uint256 stored;
         uint8 response;
         string memory tag;
-        if (setup == Setup.KeyedRegistry) {
+        if (_keyedSetup()) {
             try keyed.getValidationStatus(agentId, h) returns (address, uint8 r, bytes32, string memory t, uint256) {
                 (stored, response, tag) = (agentId, r, t);
             } catch {
@@ -360,23 +453,37 @@ contract RequestBindingVectorsTest is Test {
         return bytes(tag).length == 0 ? "pending" : string.concat("responded:", vm.toString(uint256(response)));
     }
 
-    // ── vector data ──────────────────────────────────────────────────────────
+    // ── scenario data ────────────────────────────────────────────────────────
+
+    function _p(string memory suffix) internal view returns (string memory) {
+        return string.concat(root, suffix);
+    }
+
+    function _stepExpect(uint256 i) internal view returns (string memory) {
+        return inlineExpect
+            ? _at(_p(".steps"), i, string.concat(".expect.", column))
+            : _at(string.concat(expRoot, ".steps"), i, "");
+    }
+
+    function _keyedSetup() internal view returns (bool) {
+        return setup == Setup.KeyedRegistry || setup == Setup.Combined;
+    }
 
     function _actor(string memory name) internal view returns (address) {
-        return vm.parseJsonAddress(json, string.concat(".actors.", name));
+        return vm.parseJsonAddress(json, _p(string.concat(".actors.", name)));
     }
 
     function _actorList(string memory key) internal view returns (address[] memory list) {
         uint256 n;
-        while (vm.keyExistsJson(json, _at(key, n, ""))) n++;
+        while (vm.keyExistsJson(expJson, _at(key, n, ""))) n++;
         list = new address[](n);
         for (uint256 i; i < n; i++) {
-            list[i] = _actor(vm.parseJsonString(json, _at(key, i, "")));
+            list[i] = _actor(vm.parseJsonString(expJson, _at(key, i, "")));
         }
     }
 
     function _docText(string memory doc) internal view returns (string memory) {
-        return vm.parseJsonString(json, string.concat(".documents.", doc, ".text"));
+        return vm.parseJsonString(json, _p(string.concat(".documents.", doc, ".text")));
     }
 
     function _docHash(string memory doc) internal view returns (bytes32) {
@@ -384,14 +491,15 @@ contract RequestBindingVectorsTest is Test {
     }
 
     function _docByHash(bytes32 h) internal view returns (string memory) {
-        string[] memory docs = vm.parseJsonKeys(json, ".documents");
+        string[] memory docs = vm.parseJsonKeys(json, _p(".documents"));
         for (uint256 i; i < docs.length; i++) {
             if (_docHash(docs[i]) == h) return docs[i];
         }
         revert("no document for a request hash in the queue");
     }
 
-    /// The fields a payload-binding validator reads from the document, which is itself JSON.
+    /// The fields a payload-binding validator (pull request 2314) reads from the document, which is
+    /// itself JSON.
     function _parse(string memory doc) internal view returns (RequestDocument memory d) {
         string memory text = _docText(doc);
         d.hasAgentId = vm.keyExistsJson(text, ".agentId");
@@ -402,10 +510,51 @@ contract RequestBindingVectorsTest is Test {
         if (d.hasValidator) d.validator = vm.parseJsonAddress(text, ".validator");
     }
 
+    /// The combined profile's reading: `parsed` is false if the text is not a JSON object, if a
+    /// present `agentId` or `chainId` does not read as an unsigned integer or `validator` as an
+    /// address, or if any of the three keys occurs more than once (Foundry's parser would silently
+    /// keep the last). Foundry also reads a decimal string such as "1" as an unsigned integer; the
+    /// profile's v0 controls do not depend on that.
+    function _parseStrict(string memory doc) internal view returns (bool parsed, RequestDocument memory d) {
+        string memory text = _docText(doc);
+        try vm.parseJsonKeys(text, "$") returns (string[] memory) {}
+        catch {
+            return (false, d);
+        }
+        if (_count(text, '"agentId"') > 1 || _count(text, '"chainId"') > 1 || _count(text, '"validator"') > 1) {
+            return (false, d);
+        }
+        d.hasAgentId = vm.keyExistsJson(text, ".agentId");
+        if (d.hasAgentId) {
+            try vm.parseJsonUint(text, ".agentId") returns (uint256 x) {
+                d.agentId = x;
+            } catch {
+                return (false, d);
+            }
+        }
+        d.hasChainId = vm.keyExistsJson(text, ".chainId");
+        if (d.hasChainId) {
+            try vm.parseJsonUint(text, ".chainId") returns (uint256 x) {
+                d.chainId = x;
+            } catch {
+                return (false, d);
+            }
+        }
+        d.hasValidator = vm.keyExistsJson(text, ".validator");
+        if (d.hasValidator) {
+            try vm.parseJsonAddress(text, ".validator") returns (address x) {
+                d.validator = x;
+            } catch {
+                return (false, d);
+            }
+        }
+        return (true, d);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
-    function _jsonFiles() internal view returns (string[] memory files) {
-        VmSafe.DirEntry[] memory entries = vm.readDir(DIR);
+    function _jsonFiles(string memory dir) internal view returns (string[] memory files) {
+        VmSafe.DirEntry[] memory entries = vm.readDir(dir);
         files = new string[](entries.length);
         uint256 n;
         for (uint256 i; i < entries.length; i++) {
@@ -416,12 +565,43 @@ contract RequestBindingVectorsTest is Test {
         }
     }
 
+    /// The part of `path` after its last `/` or `\`.
+    function _fileName(string memory path) internal pure returns (string memory) {
+        bytes memory p = bytes(path);
+        uint256 start;
+        for (uint256 i; i < p.length; i++) {
+            if (p[i] == "/" || p[i] == "\\") start = i + 1;
+        }
+        bytes memory out = new bytes(p.length - start);
+        for (uint256 i; i < out.length; i++) {
+            out[i] = p[start + i];
+        }
+        return string(out);
+    }
+
+    /// How many times `needle` occurs in `s`.
+    function _count(string memory s, string memory needle) internal pure returns (uint256 n) {
+        bytes memory a = bytes(s);
+        bytes memory b = bytes(needle);
+        for (uint256 i; i + b.length <= a.length; i++) {
+            bool hit = true;
+            for (uint256 j; j < b.length && hit; j++) {
+                hit = a[i + j] == b[j];
+            }
+            if (hit) n++;
+        }
+    }
+
     function _at(string memory key, uint256 i, string memory rest) internal pure returns (string memory) {
         return string.concat(key, "[", vm.toString(i), "]", rest);
     }
 
+    function _where() internal view returns (string memory) {
+        return string.concat(label, ", ", column, ": ");
+    }
+
     function _msg(uint256 step, string memory what) internal view returns (string memory) {
-        return string.concat(column, ": step ", vm.toString(step), ", ", what);
+        return string.concat(_where(), "step ", vm.toString(step), ", ", what);
     }
 
     function _eq(string memory a, string memory b) internal pure returns (bool) {

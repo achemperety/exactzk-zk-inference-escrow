@@ -1,0 +1,454 @@
+{
+  "corpus": "erc8004-request-binding",
+  "profile": "erc8004.request-binding.combined-v0",
+  "version": 1,
+  "status": "Proposed in an independent review of this corpus; implemented here for the corpus only. Not ERC-8004 text, not pull request 2314, not audited, not deployed.",
+  "source": {
+    "review": "https://github.com/pipavlo82/erc8373-independent-review/tree/5b9f3b410f2d39ed3374e709af6f244b0332b1fc/erc8004-request-binding-independent-review-20261206",
+    "reviewCommit": "5b9f3b410f2d39ed3374e709af6f244b0332b1fc",
+    "profileText": "original/PROPOSED_COMBINED_PROFILE.md",
+    "reviewedCorpusCommit": "3814e28f9b3038896ead3af796a6d5f66f1c9a49"
+  },
+  "rules": [
+    "1. A request is stored and looked up by (agentId, requestHash). The request event, response event, status lookup and validator queue carry the agentId of the key.",
+    "2. The request document MUST contain agentId, chainId and the validator's address. requestHash is the Keccak-256 of the exact UTF-8 bytes of the document.",
+    "3. Before responding, every conforming validator MUST compare all three fields with the registry key, the execution chain ID and its own address. On any absence, parse failure or mismatch it sends no response transaction; it never answers 0 instead.",
+    "4. The registry still enforces the owner/operator authorization of requests and the validator authorization of responses.",
+    "5. A response is counted only for the exact (agentId, requestHash) key that passed the checks."
+  ],
+  "canonicalDocument": {
+    "format": "a JSON object; requestHash = keccak256 of its exact UTF-8 bytes",
+    "required": {
+      "agentId": "unsigned integer",
+      "chainId": "unsigned integer",
+      "validator": "the validator's address, a 20-byte hex string (the profile text calls it validatorAddress; the key is validator, as in the corpus documents and the review's model)"
+    },
+    "otherKeys": "allowed and ignored",
+    "parseFailure": "not a JSON object; a required key whose value does not read as its type; a required key that occurs more than once (this last is this implementation's reading of rule 2)",
+    "notFixed": "key order, whitespace and number formatting are not canonicalised by v0: the hash is over the bytes as sent. The harness's parser (Foundry) reads a decimal string such as \"1\" as an unsigned integer; no vector depends on it."
+  },
+  "implementation": {
+    "registry": "test/erc8004-request-binding/KeyedValidationRegistry.sol (rules 1, 4, 5)",
+    "validator": "test/erc8004-request-binding/CombinedProfileCheck.sol (rules 2, 3)",
+    "harness": "test/erc8004-request-binding/RequestBindingVectors.t.sol",
+    "refusalOrder": [
+      "parse-failure",
+      "no-agent-id",
+      "no-chain-id",
+      "no-validator",
+      "agent-mismatch",
+      "chain-mismatch",
+      "validator-mismatch"
+    ]
+  },
+  "validatorPolicies": {
+    "under-test": "applies CombinedProfileCheck against the key it is serving",
+    "answers-anything": "as in the vector files: a validator the copier controls, which applies no check. The profile binds conforming validators only."
+  },
+  "differencesFromTheReviewModel": [
+    "Vector 02: the review's model made validatorW apply the profile too, so B's copy is refused there. Here validatorW keeps the vector file's policy (answers-anything), so its 0 is counted under B's own key. Control P5 runs the review's assumption.",
+    "The review's model compares chainId and validator only where the document has them (pull request 2314's check); the profile text, and this implementation, require them. No vector document lacks them except 05, which lacks agentId, so the seven outcomes agree; controls N3 and N4 show the difference."
+  ],
+  "stepsFormat": "steps[i] is the expectation for step i of the vector file: \"-\" for register and approveAll, a result string for request and respond, a list of decisions for serve",
+  "vectors": [
+    {
+      "id": "01-copied-hash-same-validator",
+      "vectorSha256": "0xc3c24389fa112cc91dcad0bec68735bd79c91a58c730c259e1d063cca0085b1a",
+      "steps": [
+        "-",
+        "-",
+        "ok",
+        "ok",
+        [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "refuse:agent-mismatch"
+          },
+          {
+            "agentId": 1,
+            "document": "docA",
+            "decision": "respond"
+          }
+        ]
+      ],
+      "final": {
+        "summaries": [
+          {
+            "agentId": 0,
+            "validators": [
+              "validatorV"
+            ],
+            "count": 0,
+            "avg": 0
+          },
+          {
+            "agentId": 1,
+            "validators": [
+              "validatorV"
+            ],
+            "count": 1,
+            "avg": 100
+          }
+        ],
+        "requests": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "state": "pending"
+          },
+          {
+            "agentId": 1,
+            "document": "docA",
+            "state": "responded:100"
+          }
+        ],
+        "lists": [
+          {
+            "agentId": 0,
+            "documents": [
+              "docA"
+            ]
+          },
+          {
+            "agentId": 1,
+            "documents": [
+              "docA"
+            ]
+          }
+        ]
+      },
+      "note": "No collision and no wrong attribution: A's request is recorded and answered; B's copy is stored under B's key and refused, since the document names agent 1."
+    },
+    {
+      "id": "02-copier-chosen-validator",
+      "vectorSha256": "0x035f5c8f41e45f07d04c787c79d4511c6ef92e91326ef2cfdfd97671dfb125cf",
+      "steps": [
+        "-",
+        "-",
+        "ok",
+        "ok",
+        "ok",
+        [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "respond"
+          }
+        ]
+      ],
+      "final": {
+        "summaries": [
+          {
+            "agentId": 1,
+            "validators": [],
+            "count": 1,
+            "avg": 100
+          },
+          {
+            "agentId": 0,
+            "validators": [],
+            "count": 1,
+            "avg": 0
+          }
+        ],
+        "requests": [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "state": "responded:0"
+          },
+          {
+            "agentId": 1,
+            "document": "docA",
+            "state": "responded:100"
+          }
+        ],
+        "lists": [
+          {
+            "agentId": 0,
+            "documents": [
+              "docA"
+            ]
+          },
+          {
+            "agentId": 1,
+            "documents": [
+              "docA"
+            ]
+          }
+        ]
+      },
+      "note": "A's request is recorded and answered. validatorW keeps the vector's policy, answers-anything: the profile binds conforming validators only, so its 0 is counted under B's own key. Nothing reaches A. With a conforming validatorW (control P5) the copy is refused."
+    },
+    {
+      "id": "03-distinct-hash-recovers",
+      "vectorSha256": "0x41ac6684d469f1fbaad53f708aacfec34408f0f8e96f9ba4db4bcb2d14c2c010",
+      "steps": [
+        "-",
+        "-",
+        "ok",
+        "ok",
+        [
+          {
+            "agentId": 0,
+            "document": "docA",
+            "decision": "refuse:agent-mismatch"
+          },
+          {
+            "agentId": 1,
+            "document": "docA2",
+            "decision": "respond"
+          }
+        ]
+      ],
+      "final": {
+        "summaries": [
+          {
+            "agentId": 1,
+            "validators": [
+              "validatorV"
+            ],
+            "count": 1,
+            "avg": 100
+          },
+          {
+            "agentId": 0,
+            "validators": [
+              "validatorV"
+            ],
+            "count": 0,
+            "avg": 0
+          }
+        ],
+        "requests": [
+          {
+            "agentId": 1,
+            "document": "docA2",
+            "state": "responded:100"
+          },
+          {
+            "agentId": 0,
+            "document": "docA",
+            "state": "pending"
+          }
+        ],
+        "lists": [
+          {
+            "agentId": 1,
+            "documents": [
+              "docA2"
+            ]
+          },
+          {
+            "agentId": 0,
+            "documents": [
+              "docA"
+            ]
+          }
+        ]
+      },
+      "note": "A is answered under the new hash (it did not need one); B's copy is refused."
+    },
+    {
+      "id": "04-open-registration",
+      "vectorSha256": "0xe4ea9b3d88b061c3a136b3c420835565ac1ab4709d92d549a4886533e19664bc",
+      "steps": [
+        "-",
+        "-",
+        "revert:Not authorized",
+        "-",
+        "ok",
+        "ok",
+        [
+          {
+            "agentId": 2,
+            "document": "docA",
+            "decision": "refuse:agent-mismatch"
+          },
+          {
+            "agentId": 1,
+            "document": "docA",
+            "decision": "respond"
+          }
+        ]
+      ],
+      "final": {
+        "summaries": [
+          {
+            "agentId": 2,
+            "validators": [],
+            "count": 0,
+            "avg": 0
+          },
+          {
+            "agentId": 1,
+            "validators": [],
+            "count": 1,
+            "avg": 100
+          }
+        ],
+        "requests": [
+          {
+            "agentId": 2,
+            "document": "docA",
+            "state": "pending"
+          },
+          {
+            "agentId": 1,
+            "document": "docA",
+            "state": "responded:100"
+          }
+        ],
+        "lists": [
+          {
+            "agentId": 2,
+            "documents": [
+              "docA"
+            ]
+          },
+          {
+            "agentId": 1,
+            "documents": [
+              "docA"
+            ]
+          }
+        ]
+      },
+      "note": "An address without an agent is still refused (rule 4). The fresh agent's copy is stored under its own key and refused; A is not blocked and is answered."
+    },
+    {
+      "id": "05-missing-agent-id",
+      "vectorSha256": "0xa10f4749d61e8c2d4b715c79765fe0e2b73b57e4959f5503d4554338399ad026",
+      "steps": [
+        "-",
+        "-",
+        "ok",
+        [
+          {
+            "agentId": 1,
+            "document": "docU",
+            "decision": "refuse:no-agent-id"
+          }
+        ]
+      ],
+      "final": {
+        "summaries": [
+          {
+            "agentId": 1,
+            "validators": [
+              "validatorV"
+            ],
+            "count": 0,
+            "avg": 0
+          }
+        ],
+        "requests": [
+          {
+            "agentId": 1,
+            "document": "docU",
+            "state": "pending"
+          }
+        ],
+        "lists": [
+          {
+            "agentId": 1,
+            "documents": [
+              "docU"
+            ]
+          }
+        ]
+      },
+      "note": "No response, and no 0: the request stays pending."
+    },
+    {
+      "id": "06-mismatched-chain-id",
+      "vectorSha256": "0xdc488d72f7ff6ea3ccfd6524300c9b231e164e4d4d96c126a9dae706cbed918d",
+      "steps": [
+        "-",
+        "-",
+        "ok",
+        [
+          {
+            "agentId": 0,
+            "document": "docC",
+            "decision": "refuse:chain-mismatch"
+          }
+        ]
+      ],
+      "final": {
+        "summaries": [
+          {
+            "agentId": 0,
+            "validators": [
+              "validatorV"
+            ],
+            "count": 0,
+            "avg": 0
+          }
+        ],
+        "requests": [
+          {
+            "agentId": 0,
+            "document": "docC",
+            "state": "pending"
+          }
+        ],
+        "lists": [
+          {
+            "agentId": 0,
+            "documents": [
+              "docC"
+            ]
+          }
+        ]
+      },
+      "note": "No response: the document names chain 1."
+    },
+    {
+      "id": "07-mismatched-validator",
+      "vectorSha256": "0x0b164497f20e6d1cb4951a63364efbc5c1b4e4983fe7656fbc227f4fa868fb71",
+      "steps": [
+        "-",
+        "-",
+        "-",
+        "ok",
+        [
+          {
+            "agentId": 1,
+            "document": "docX",
+            "decision": "refuse:validator-mismatch"
+          }
+        ]
+      ],
+      "final": {
+        "summaries": [
+          {
+            "agentId": 1,
+            "validators": [
+              "validatorV"
+            ],
+            "count": 0,
+            "avg": 0
+          }
+        ],
+        "requests": [
+          {
+            "agentId": 1,
+            "document": "docX",
+            "state": "pending"
+          }
+        ],
+        "lists": [
+          {
+            "agentId": 1,
+            "documents": [
+              "docX"
+            ]
+          }
+        ]
+      },
+      "note": "No response: the document names validatorX."
+    }
+  ]
+}
