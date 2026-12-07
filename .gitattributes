@@ -1,0 +1,4 @@
+# Test vectors and the SHA-256 files that pin them must keep their exact bytes on every platform:
+# no line-ending conversion on checkout (a Windows checkout with core.autocrlf would change them).
+docs/test-vectors/** -text
+provenance/*.sha256 -text

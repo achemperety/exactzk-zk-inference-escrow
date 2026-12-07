@@ -23,6 +23,14 @@ pipavlo82 reviewed the corpus at `3814e28` independently: [pipavlo82/erc8373-ind
 
 The review also found a portability bug. On Windows, `vm.readDir` returns paths with backslashes, so the folder guard, which looked for `/<name>.json`, failed there. The guard now compares the file name after the last `/` or `\`. `test_file_names_are_read_after_either_separator` covers it, and mutation RB11 shows that test catches a regression.
 
+pipavlo82 then reviewed `combined-v0` at `9bd81c0`: [pipavlo82/erc8373-independent-review at `8fe9ede6`, `erc8004-combined-profile-independent-review-20261207/`](https://github.com/pipavlo82/erc8373-independent-review/tree/8fe9ede67d72ddf71bbc9acc526a0224345f5e8d/erc8004-combined-profile-independent-review-20261207). See `FINAL_REPORT_EN.md`, `PARSER_ADMISSION_ANALYSIS.md` and `MINIMIZED_COUNTEREXAMPLES.md` there. The review re-ran RB11–RB23 and 22 mutations of its own, and found three harness gaps. Its verdict was ITERATE. The gaps are now closed, without changing the seven vector files, the `combined-v0` files or any of their pinned hashes:
+
+1. **A hash-pin survivor.** If the `vectorSha256` assertion was removed and a space appended to a vector file, all 11 tests still passed. A second, independent check now runs on a different code path: `test_vector_files_match_provenance_pins`. It recomputes every `.json` file of the corpus against `provenance/TEST_VECTORS.sha256`, and fails on a file that has no pin. Removing either check alone is caught (RB24, RB25). Removing both passes forge (RB26); the hygiene scan still fails on the changed file.
+2. **Type coercion.** The harness read the JSON string `"1"` as the number 1, because Foundry's `parseJsonUint` accepts it. Required numbers must now be JSON numbers. Controls N6 and N7 give a string `agentId` and a string `chainId`.
+3. **Duplicate keys.** The harness counted raw substrings. It missed `"\u0061gentId"`, and it counted same-named members of nested objects. `CanonicalDocumentReader` replaces both the Foundry cheatcodes and the count. It is a root-level reader that tracks strings and nesting, decodes member names (escapes included), and refuses a duplicate required root member however it is spelled. Members of nested objects are not counted. N8 and N10 give escaped duplicates of `agentId` and `validator`. P6 gives a nested `agentId` and is answered, and P7 gives a single escaped spelling and is answered too.
+
+From this review came the proposed profile [`combined-v1`](#combined-v1-proposed). Both reviews are credited in `combined-v1/combined-v1.json`.
+
 ## Files
 
 | File | What it is |
@@ -50,11 +58,17 @@ git submodule update --init --recursive
 forge test --match-path 'test/erc8004-request-binding/*' -vv
 ```
 
-11 tests pass:
+21 tests pass:
 
 - one per vector;
-- `test_combined_v0_controls`, which runs the ten controls;
-- `test_every_vector_in_the_folder_is_run` and `test_combined_v0_covers_every_vector`, which fail if a `.json` file in this folder has no test, or if `combined-v0/` holds a file it should not or misses a vector;
+- `test_combined_v0_controls`, which runs the ten v0 controls;
+- one per v1 control (`test_combined_v1_P6_…` to `test_combined_v1_N10_…`);
+- guards that fail if anything is left unrun or out of place:
+  - `test_every_vector_in_the_folder_is_run`: a `.json` file in this folder has no test;
+  - `test_combined_v0_covers_every_vector`: `combined-v0/` holds a file it should not, or misses a vector;
+  - `test_combined_v1_every_control_is_run`: a v1 control has no test;
+  - `test_combined_v1_profile_file`: `combined-v1.json` names another version of `combined-v0.json`, or `combined-v1/` holds a file it should not;
+- `test_vector_files_match_provenance_pins`, the second integrity check;
 - `test_file_names_are_read_after_either_separator`.
 
 Each vector test runs the vector four times, each time on newly deployed registries:
@@ -128,6 +142,7 @@ Two contracts implement it, both written for this corpus only:
 
 - **The key name.** The JSON key for the validator's address is `validator`, as in the corpus documents and in the review's model. The profile text calls the field `validatorAddress`.
 - **Parse failures.** A parse failure is any of these: a document that is not JSON; a required field that does not read as its type; a required key that occurs twice. The duplicate-key rule is this implementation's reading of rule 2. Foundry's parser silently keeps the last value of a duplicated key, so validators with different parsers could otherwise read different agents.
+- **The reader has changed since 9bd81c0.** At `9bd81c0` the harness read documents with Foundry's cheatcodes and a raw substring count. It now uses `CanonicalDocumentReader`, which applies combined-v1's rules (below). Every combined-v0 expectation still holds under it: the seven vectors and all ten v0 controls. The note in `combined-v0.json` that a decimal string reads as a number describes the harness at `9bd81c0`. The file itself is unchanged.
 - **Not canonicalised.** v0 does not fix key order, whitespace or number formatting. The hash is over the bytes as sent.
 
 | Vector | combined |
@@ -171,6 +186,39 @@ These are the outcomes for the documents as the seven vector files give them. No
   - migration from the reference registry;
   - the truth of the validated work.
 
+## combined-v1 (proposed)
+
+[`combined-v1/combined-v1.json`](combined-v1/combined-v1.json) is a proposed revision of the profile, written after the second review. `combined-v0/` is kept unchanged next to it. combined-v1 changes three things from v0:
+
+- **Typed fields.** `agentId` and `chainId` MUST be JSON numbers in unsigned-integer form: digits only, with no sign, fraction or exponent, and below 2^256. `validator` MUST be a JSON string whose decoded value is `0x` followed by 40 hex digits. A JSON string such as `"1"` is a parse failure.
+- **Duplicates.** The duplicate rule applies to decoded member names of the root object. A required root member that occurs twice is a parse failure, however each occurrence is spelled. Members of nested objects are not root members, and do not count.
+- **Parse failures** include a root that is not an object. As before, a validator sends no response on any parse failure, absence or mismatch.
+
+The file lists what v1 leaves **open** rather than assuming it:
+
+- duplicates of optional root members;
+- duplicates inside nested objects;
+- whether a parser that accepts a duplicate takes the first value or the last;
+- numbers above 2^53 − 1, which a JavaScript `Number` cannot hold exactly;
+- EIP-55 checksums;
+- byte-order marks, invalid UTF-8 and lone surrogate escapes;
+- key order and whitespace;
+- nesting depth.
+
+Where the harness has to do something with these, the file says what it does: it accepts open duplicates, refuses a lone surrogate escape and refuses nesting deeper than 32. No control depends on any of it.
+
+Under v1, each of the seven vectors has the outcome `combined-v0.json` gives it. `combined-v1.json` names that file by SHA-256, and `test_combined_v1_profile_file` checks the match.
+
+| v1 control | Kind | Result |
+|---|---|---|
+| P6 nested object with its own `agentId` | positive | Answered: only root members count. The 9bd81c0 harness refused it. |
+| P7 `\u0061gentId`, once | positive | Answered: the escaped name decodes to `agentId` |
+| N6 `"agentId":"1"` | negative | `parse-failure`. The 9bd81c0 harness answered it. |
+| N7 `"chainId":"31337"` | negative | `parse-failure` |
+| N8 `agentId` 1, then `\u0061gentId` 0, opened for agent 0 | negative | `parse-failure`. A last-value parser reads agent 0 and answers. The 9bd81c0 harness answered it. |
+| N9 `"agentId":1.0` | negative | `parse-failure` |
+| N10 `validator` V, then `\u0076alidator` W, addressed to W | negative | `parse-failure`. A last-value parser at W reads itself and answers. |
+
 ## Replaying the vectors elsewhere
 
 Everything a replay needs is in each file. None of it is private: the accounts are public test accounts, and nothing is deployed.
@@ -196,4 +244,20 @@ Everything a replay needs is in each file. None of it is private: the accounts a
 - `combined-v0/combined-v0.json` has one entry per vector, in file order. `vectorSha256` is the SHA-256 of the vector file it was written for; the harness refuses to run it against any other bytes. `steps[i]` is the expectation for step `i` of the vector file: `-` for `register` and `approveAll`, a result string for `request` and `respond`, and a list of decisions for `serve`. `final` has the shape of `final.<column>`.
 - `combined-v0/combined-v0-controls.json` holds the controls. Each has the shape of a vector file with one column, `combined`.
 
-The SHA-256 of each `.json` file, the two in `combined-v0/` included, is pinned in [`provenance/TEST_VECTORS.sha256`](../../../provenance/TEST_VECTORS.sha256), and `scripts/hygiene_scan.sh` checks them on every run. The harness was checked against 23 deliberate breakages. They hit the two checks, the keyed registry, the harness's own validator and parser, the folder guards and the expectation files. Each made a test fail. They are recorded as RB1–RB23 in [`test/MUTATIONS.md`](../../../test/MUTATIONS.md).
+The SHA-256 of each `.json` file, those in `combined-v0/` and `combined-v1/` included, is pinned in [`provenance/TEST_VECTORS.sha256`](../../../provenance/TEST_VECTORS.sha256). Three checks use those pins:
+
+- `scripts/hygiene_scan.sh` checks them on every run;
+- `test_vector_files_match_provenance_pins` checks them inside forge;
+- combined-v0's own `vectorSha256` values pin the seven vector files a second way.
+
+The repository's `.gitattributes` turns off line-ending conversion for these files, so a Windows checkout keeps their bytes.
+
+The harness was checked against 34 deliberate breakages, recorded as RB1–RB34 in [`test/MUTATIONS.md`](../../../test/MUTATIONS.md). They hit:
+
+- the checks;
+- the keyed registry;
+- the harness's own validator and reader;
+- the folder guards;
+- the expectation and pin files.
+
+Every one made a test fail except RB26, which removes both forge integrity checks at once; the hygiene scan catches that one.

@@ -9,6 +9,7 @@ import {ValidationRegistryUpgradeable} from "lib/erc-8004-contracts/contracts/Va
 import {KeyedValidationRegistry} from "./KeyedValidationRegistry.sol";
 import {PayloadBindingCheck, RequestDocument} from "./PayloadBindingCheck.sol";
 import {CombinedProfileCheck} from "./CombinedProfileCheck.sol";
+import {CanonicalDocumentReader} from "./CanonicalDocumentReader.sol";
 
 /// Runs every vector in docs/test-vectors/erc8004-request-binding/ (format and expected results in
 /// that folder's README) four times, each on fresh registries:
@@ -25,7 +26,15 @@ import {CombinedProfileCheck} from "./CombinedProfileCheck.sol";
 ///   corpus: `KeyedValidationRegistry`, and a validator that applies `CombinedProfileCheck`. Its
 ///   expected outcomes are not in the vector files but in `combined-v0/combined-v0.json`, which
 ///   pins each vector file by SHA-256. Its controls, scenarios of their own, are in
-///   `combined-v0/combined-v0-controls.json`.
+///   `combined-v0/combined-v0-controls.json`. Since a second independent review (of combined-v0 at
+///   9bd81c0) the validator reads documents with `CanonicalDocumentReader`, as the proposed
+///   `combined-v1/combined-v1.json` admits them; every combined-v0 expectation still holds under it,
+///   and `combined-v1/combined-v1-controls.json` adds the cases that tell the two readings apart.
+///
+/// Two checks on different code paths bind the vector files to their published bytes: each
+/// combined-v0 entry's `vectorSha256` (in `_runVector`), and
+/// `test_vector_files_match_provenance_pins`, which recomputes every file of the corpus against
+/// provenance/TEST_VECTORS.sha256.
 ///
 /// The Identity Registry is the reference one in every column. A validator whose policy is
 /// `answers-anything` (one the copier controls) answers every request addressed to it in every
@@ -37,6 +46,11 @@ contract RequestBindingVectorsTest is Test {
     string internal constant COMBINED = "docs/test-vectors/erc8004-request-binding/combined-v0/combined-v0.json";
     string internal constant CONTROLS =
         "docs/test-vectors/erc8004-request-binding/combined-v0/combined-v0-controls.json";
+    string internal constant V1_DIR = "docs/test-vectors/erc8004-request-binding/combined-v1/";
+    string internal constant V1 = "docs/test-vectors/erc8004-request-binding/combined-v1/combined-v1.json";
+    string internal constant V1_CONTROLS =
+        "docs/test-vectors/erc8004-request-binding/combined-v1/combined-v1-controls.json";
+    string internal constant PINS = "provenance/TEST_VECTORS.sha256";
 
     enum Setup {
         Control,
@@ -104,10 +118,81 @@ contract RequestBindingVectorsTest is Test {
         _runVector(6);
     }
 
-    /// Every control of the combined profile, each on fresh registries, in the combined column only.
+    /// Every control of combined-v0, each on fresh registries, in the combined column only.
     function test_combined_v0_controls() public {
-        string memory controls = vm.readFile(CONTROLS);
-        assertEq(vm.parseJsonString(controls, ".profile"), "erc8004.request-binding.combined-v0", "profile");
+        _runControls(CONTROLS, "erc8004.request-binding.combined-v0");
+    }
+
+    /// The controls of combined-v1, one test each: the cases the second review found (a number given
+    /// as a string, a duplicate spelled with an escape, a same-named member of a nested object) and
+    /// their neighbours.
+    function test_combined_v1_P6_nested_same_named_member() public {
+        _runV1Control(0);
+    }
+
+    function test_combined_v1_P7_escaped_name_once() public {
+        _runV1Control(1);
+    }
+
+    function test_combined_v1_N6_agent_id_as_string() public {
+        _runV1Control(2);
+    }
+
+    function test_combined_v1_N7_chain_id_as_string() public {
+        _runV1Control(3);
+    }
+
+    function test_combined_v1_N8_escaped_duplicate_agent_id() public {
+        _runV1Control(4);
+    }
+
+    function test_combined_v1_N9_agent_id_with_fraction() public {
+        _runV1Control(5);
+    }
+
+    function test_combined_v1_N10_escaped_duplicate_validator() public {
+        _runV1Control(6);
+    }
+
+    function _v1ControlIds() internal pure returns (string[7] memory) {
+        return [
+            "P6-nested-same-named-member",
+            "P7-escaped-name-once",
+            "N6-agent-id-as-string",
+            "N7-chain-id-as-string",
+            "N8-escaped-duplicate-agent-id",
+            "N9-agent-id-with-fraction",
+            "N10-escaped-duplicate-validator"
+        ];
+    }
+
+    /// A control added to combined-v1-controls.json without a test above would never run.
+    function test_combined_v1_every_control_is_run() public view {
+        string memory controls = vm.readFile(V1_CONTROLS);
+        string[7] memory want = _v1ControlIds();
+        assertEq(vm.parseJsonUint(controls, ".count"), want.length, "count");
+        for (uint256 k; k < want.length; k++) {
+            assertEq(vm.parseJsonString(controls, _at(".controls", k, ".id")), want[k], "control order");
+        }
+        assertFalse(vm.keyExistsJson(controls, _at(".controls", want.length, "")), "more controls than tests");
+    }
+
+    function _runV1Control(uint256 k) internal {
+        string memory controls = vm.readFile(V1_CONTROLS);
+        assertEq(vm.parseJsonString(controls, ".profile"), "erc8004.request-binding.combined-v1", "profile");
+        assertEq(vm.parseJsonUint(controls, ".version"), 1, "format version");
+        json = controls;
+        root = _at(".controls", k, "");
+        expJson = controls;
+        inlineExpect = true;
+        label = vm.parseJsonString(controls, string.concat(root, ".id"));
+        assertEq(label, _v1ControlIds()[k], "control id");
+        _run(Setup.Combined, "combined");
+    }
+
+    function _runControls(string memory path, string memory profile) internal {
+        string memory controls = vm.readFile(path);
+        assertEq(vm.parseJsonString(controls, ".profile"), profile, "profile");
         assertEq(vm.parseJsonUint(controls, ".version"), 1, "format version");
         uint256 n;
         for (; vm.keyExistsJson(controls, _at(".controls", n, "")); n++) {
@@ -119,6 +204,64 @@ contract RequestBindingVectorsTest is Test {
             _run(Setup.Combined, "combined");
         }
         assertEq(n, vm.parseJsonUint(controls, ".count"), "number of controls");
+    }
+
+    /// The second integrity check, independent of the `vectorSha256` entries of combined-v0.json:
+    /// every `.json` file of the corpus (this folder, combined-v0/ and combined-v1/) is listed in
+    /// provenance/TEST_VECTORS.sha256, and its bytes hash to the value listed there.
+    function test_vector_files_match_provenance_pins() public view {
+        string[] memory lines = vm.split(vm.readFile(PINS), "\n");
+        string[] memory pinned = new string[](lines.length);
+        uint256 n;
+        for (uint256 i; i < lines.length; i++) {
+            string memory line = vm.trim(lines[i]);
+            if (bytes(line).length == 0) continue;
+            string[] memory parts = vm.split(line, "  ");
+            assertEq(parts.length, 2, string.concat("malformed line in ", PINS));
+            if (!_startsWith(parts[1], DIR)) continue;
+            assertEq(
+                sha256(bytes(vm.readFile(parts[1]))),
+                vm.parseBytes32(string.concat("0x", parts[0])),
+                string.concat("bytes differ from ", PINS, ": ", parts[1])
+            );
+            pinned[n++] = parts[1];
+        }
+        string[3] memory dirs = [DIR, COMBINED_DIR, V1_DIR];
+        uint256 files;
+        for (uint256 d; d < dirs.length; d++) {
+            string[] memory found = _jsonFiles(dirs[d]);
+            for (uint256 j; j < found.length; j++) {
+                string memory want = string.concat(dirs[d], _fileName(found[j]));
+                bool listed;
+                for (uint256 k; k < n; k++) {
+                    if (_eq(pinned[k], want)) listed = true;
+                }
+                assertTrue(listed, string.concat("not pinned in ", PINS, ": ", want));
+                files++;
+            }
+        }
+        assertEq(n, files, "pins for files that are not in the corpus");
+    }
+
+    /// combined-v1 is a profile file: it names the outcome file it keeps for the seven vectors,
+    /// combined-v0.json, by SHA-256, and its folder holds the profile and its controls only.
+    function test_combined_v1_profile_file() public view {
+        string memory v1 = vm.readFile(V1);
+        assertEq(vm.parseJsonString(v1, ".profile"), "erc8004.request-binding.combined-v1", "profile");
+        assertEq(vm.parseJsonString(v1, ".sevenVectorOutcomes.file"), "combined-v0/combined-v0.json", "outcome file");
+        assertEq(
+            sha256(bytes(vm.readFile(COMBINED))),
+            vm.parseJsonBytes32(v1, ".sevenVectorOutcomes.sha256"),
+            "combined-v1 names another version of combined-v0.json"
+        );
+        string[] memory files = _jsonFiles(V1_DIR);
+        assertEq(files.length, 2, "number of .json files in combined-v1/");
+        for (uint256 j; j < files.length; j++) {
+            string memory f = _fileName(files[j]);
+            assertTrue(
+                _eq(f, "combined-v1.json") || _eq(f, "combined-v1-controls.json"), string.concat("unexpected file ", f)
+            );
+        }
     }
 
     /// A vector added to the folder without a test above would never run.
@@ -510,45 +653,11 @@ contract RequestBindingVectorsTest is Test {
         if (d.hasValidator) d.validator = vm.parseJsonAddress(text, ".validator");
     }
 
-    /// The combined profile's reading: `parsed` is false if the text is not a JSON object, if a
-    /// present `agentId` or `chainId` does not read as an unsigned integer or `validator` as an
-    /// address, or if any of the three keys occurs more than once (Foundry's parser would silently
-    /// keep the last). Foundry also reads a decimal string such as "1" as an unsigned integer; the
-    /// profile's v0 controls do not depend on that.
+    /// The combined profile's reading of a document: `CanonicalDocumentReader`, which admits it as
+    /// combined-v1 says (typed JSON numbers and an address string; root member names decoded before
+    /// duplicates of the three required members are refused; nested members not counted).
     function _parseStrict(string memory doc) internal view returns (bool parsed, RequestDocument memory d) {
-        string memory text = _docText(doc);
-        try vm.parseJsonKeys(text, "$") returns (string[] memory) {}
-        catch {
-            return (false, d);
-        }
-        if (_count(text, '"agentId"') > 1 || _count(text, '"chainId"') > 1 || _count(text, '"validator"') > 1) {
-            return (false, d);
-        }
-        d.hasAgentId = vm.keyExistsJson(text, ".agentId");
-        if (d.hasAgentId) {
-            try vm.parseJsonUint(text, ".agentId") returns (uint256 x) {
-                d.agentId = x;
-            } catch {
-                return (false, d);
-            }
-        }
-        d.hasChainId = vm.keyExistsJson(text, ".chainId");
-        if (d.hasChainId) {
-            try vm.parseJsonUint(text, ".chainId") returns (uint256 x) {
-                d.chainId = x;
-            } catch {
-                return (false, d);
-            }
-        }
-        d.hasValidator = vm.keyExistsJson(text, ".validator");
-        if (d.hasValidator) {
-            try vm.parseJsonAddress(text, ".validator") returns (address x) {
-                d.validator = x;
-            } catch {
-                return (false, d);
-            }
-        }
-        return (true, d);
+        return CanonicalDocumentReader.read(bytes(_docText(doc)));
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
@@ -579,17 +688,14 @@ contract RequestBindingVectorsTest is Test {
         return string(out);
     }
 
-    /// How many times `needle` occurs in `s`.
-    function _count(string memory s, string memory needle) internal pure returns (uint256 n) {
-        bytes memory a = bytes(s);
-        bytes memory b = bytes(needle);
-        for (uint256 i; i + b.length <= a.length; i++) {
-            bool hit = true;
-            for (uint256 j; j < b.length && hit; j++) {
-                hit = a[i + j] == b[j];
-            }
-            if (hit) n++;
+    function _startsWith(string memory str, string memory prefix) internal pure returns (bool) {
+        bytes memory a = bytes(str);
+        bytes memory b = bytes(prefix);
+        if (b.length > a.length) return false;
+        for (uint256 i; i < b.length; i++) {
+            if (a[i] != b[i]) return false;
         }
+        return true;
     }
 
     function _at(string memory key, uint256 i, string memory rest) internal pure returns (string memory) {

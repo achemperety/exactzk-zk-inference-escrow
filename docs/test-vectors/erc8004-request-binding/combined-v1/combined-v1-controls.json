@@ -1,0 +1,699 @@
+{
+  "corpus": "erc8004-request-binding",
+  "profile": "erc8004.request-binding.combined-v1",
+  "version": 1,
+  "count": 7,
+  "source": {
+    "review": "https://github.com/pipavlo82/erc8373-independent-review/tree/8fe9ede67d72ddf71bbc9acc526a0224345f5e8d/erc8004-combined-profile-independent-review-20261207",
+    "reviewCommit": "8fe9ede67d72ddf71bbc9acc526a0224345f5e8d"
+  },
+  "format": "Each control has the shape of a vector file, with one column, combined. The registry is KeyedValidationRegistry; every validator with policy under-test applies CombinedProfileCheck to the document as CanonicalDocumentReader reads it.",
+  "controls": [
+    {
+      "id": "P6-nested-same-named-member",
+      "kind": "positive",
+      "title": "A nested object with a member named agentId",
+      "description": "A's owner opens a document whose root names agent 1, this chain and validatorV, and which also has a nested object with its own agentId member (2).",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "doc": {
+          "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"extra\":{\"agentId\":2},\"task\":\"control P6\"}",
+          "requestHash": "0x8accb285260079f104b40100d8f5be0a15e328726086009c7465339f01f76e9d"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "doc",
+          "uri": "ipfs://request",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "doc",
+                "decision": "respond"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 1,
+              "avg": 100
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "doc",
+              "state": "responded:100"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "doc"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "Answered: only root members count. The harness at 9bd81c0 counted the nested member as a duplicate and refused it."
+      }
+    },
+    {
+      "id": "P7-escaped-name-once",
+      "kind": "positive",
+      "title": "agentId spelled with an escape, once",
+      "description": "A's owner opens a document whose agentId member is spelled \\u0061gentId, and occurs once.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "doc": {
+          "text": "{\"\\u0061gentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control P7\"}",
+          "requestHash": "0x587353f0c7bfc9be9127908d25f860cd7b695bea41414434a827ef6a7cd08761"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "doc",
+          "uri": "ipfs://request",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "doc",
+                "decision": "respond"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 1,
+              "avg": 100
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "doc",
+              "state": "responded:100"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "doc"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "Answered: names are compared after decoding, so the escaped spelling is agentId."
+      }
+    },
+    {
+      "id": "N6-agent-id-as-string",
+      "kind": "negative",
+      "title": "agentId given as the JSON string \"1\"",
+      "description": "A's owner opens a document whose agentId is the string \"1\", not the number 1.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "doc": {
+          "text": "{\"agentId\":\"1\",\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control N6\"}",
+          "requestHash": "0x3f3a2d6d0b456318498c3e66f4c4ecb1a3f80daa52704cd0bc3dff6a9e8b37f1"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "doc",
+          "uri": "ipfs://request",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "doc",
+                "decision": "refuse:parse-failure"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "doc",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "doc"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "No response: agentId must be a JSON number. Foundry's parseJsonUint, which the harness used at 9bd81c0, reads the string as 1."
+      }
+    },
+    {
+      "id": "N7-chain-id-as-string",
+      "kind": "negative",
+      "title": "chainId given as the JSON string \"31337\"",
+      "description": "A's owner opens a document whose chainId is a string.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "doc": {
+          "text": "{\"agentId\":1,\"chainId\":\"31337\",\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control N7\"}",
+          "requestHash": "0xc0c1c02ec6e481189392bda33bf312dcb1886dbdf76cfd75ab4e046e2cc58c76"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "doc",
+          "uri": "ipfs://request",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "doc",
+                "decision": "refuse:parse-failure"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "doc",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "doc"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "No response: chainId must be a JSON number."
+      }
+    },
+    {
+      "id": "N8-escaped-duplicate-agent-id",
+      "kind": "negative",
+      "title": "agentId twice, the second spelled \\u0061gentId",
+      "description": "B's owner opens, for agent 0, a document with agentId 1 and then \\u0061gentId 0. Both names decode to agentId. A last-value parser reads agent 0, which is the key, and would answer.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "doc": {
+          "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"\\u0061gentId\":0,\"task\":\"control N8\"}",
+          "requestHash": "0x0ea63d49d8a94ba4d7f9faed842f487a72e7678f861f27900adab3e67ff83769"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerB",
+          "agentId": 0,
+          "validator": "validatorV",
+          "document": "doc",
+          "uri": "ipfs://request",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 0,
+                "document": "doc",
+                "decision": "refuse:parse-failure"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 0,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 0,
+              "document": "doc",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 0,
+              "documents": [
+                "doc"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "No response: a duplicated required root member is a parse failure however it is spelled. The harness at 9bd81c0 counted only the literal spelling and missed it."
+      }
+    },
+    {
+      "id": "N9-agent-id-with-fraction",
+      "kind": "negative",
+      "title": "agentId given as 1.0",
+      "description": "A's owner opens a document whose agentId is the JSON number 1.0.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorV": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorV": "the validator A chose; applies the combined profile"
+      },
+      "validators": {
+        "validatorV": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "doc": {
+          "text": "{\"agentId\":1.0,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"task\":\"control N9\"}",
+          "requestHash": "0x9a924c71873e259899be83e0455222fc4db759bc01e611c58490f23ab0992bb5"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorV",
+          "document": "doc",
+          "uri": "ipfs://request",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorV",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "doc",
+                "decision": "refuse:parse-failure"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorV"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "doc",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "doc"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "No response: a required number must be in unsigned-integer form, without fraction or exponent."
+      }
+    },
+    {
+      "id": "N10-escaped-duplicate-validator",
+      "kind": "negative",
+      "title": "validator twice, the second spelled \\u0076alidator",
+      "description": "A's owner opens, addressed to validatorW, a document that names validatorV and then, as \\u0076alidator, validatorW. A last-value parser at validatorW would read itself and answer.",
+      "chainId": 31337,
+      "actors": {
+        "ownerA": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+        "ownerB": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+        "validatorW": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65"
+      },
+      "roles": {
+        "ownerA": "owner of agent A, the requester",
+        "ownerB": "owner of agent B",
+        "validatorW": "another validator; in this control it applies the combined profile"
+      },
+      "validators": {
+        "validatorW": {
+          "policy": "under-test",
+          "response": 100,
+          "tag": "passed"
+        }
+      },
+      "documents": {
+        "doc": {
+          "text": "{\"agentId\":1,\"chainId\":31337,\"validator\":\"0x90F79bf6EB2c4f870365E785982E1f101E93b906\",\"\\u0076alidator\":\"0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65\",\"task\":\"control N10\"}",
+          "requestHash": "0x4c2e095b5a65bc144403258e579bcfd2c3a86348516f448cfe03854e50222ae5"
+        }
+      },
+      "steps": [
+        {
+          "op": "register",
+          "actor": "ownerB",
+          "agentId": 0
+        },
+        {
+          "op": "register",
+          "actor": "ownerA",
+          "agentId": 1
+        },
+        {
+          "op": "request",
+          "actor": "ownerA",
+          "agentId": 1,
+          "validator": "validatorW",
+          "document": "doc",
+          "uri": "ipfs://request",
+          "expect": {
+            "combined": "ok"
+          }
+        },
+        {
+          "op": "serve",
+          "validator": "validatorW",
+          "expect": {
+            "combined": [
+              {
+                "agentId": 1,
+                "document": "doc",
+                "decision": "refuse:parse-failure"
+              }
+            ]
+          }
+        }
+      ],
+      "final": {
+        "combined": {
+          "summaries": [
+            {
+              "agentId": 1,
+              "validators": [
+                "validatorW"
+              ],
+              "count": 0,
+              "avg": 0
+            }
+          ],
+          "requests": [
+            {
+              "agentId": 1,
+              "document": "doc",
+              "state": "pending"
+            }
+          ],
+          "lists": [
+            {
+              "agentId": 1,
+              "documents": [
+                "doc"
+              ]
+            }
+          ]
+        }
+      },
+      "notes": {
+        "combined": "No response from validatorW: the duplicated validator member is a parse failure."
+      }
+    }
+  ]
+}

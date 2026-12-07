@@ -1060,3 +1060,25 @@ Run on 2026-12-07, after the harness took the independent review's portability f
 | RB21 | `combined-v0.json`, vector 01: a refusal changed to `respond` | 1: `test_01_copied_hash_same_validator` | `01-copied-hash-same-validator, combined: step 4, decision: refuse:agent-mismatch != respond` |
 | RB22 | `combined-v0-controls.json`: `count` 9 instead of 10 | 1: `test_combined_v0_controls` | `number of controls: 10 != 9` |
 | RB23 | an extra `zz-extra.json` in `combined-v0/` | 1: `test_combined_v0_covers_every_vector` | `number of .json files in combined-v0/: 3 != 2` |
+
+Run on 2026-12-07, after the second independent review (pipavlo82/erc8373-independent-review at `8fe9ede6`, `erc8004-combined-profile-independent-review-20261207/`). That review re-ran RB11–RB23 and found one survivor of its own: the `vectorSha256` assertion removed and a space appended to a vector, with all 11 tests passing. It is RB24 here.
+
+The fixes were a second integrity check, `test_vector_files_match_provenance_pins`, a document reader of the harness's own, `CanonicalDocumentReader`, and one test per combined-v1 control. RB24–RB34 were then run the same way, against the 21-test suite, and the hygiene scan was run under each one too. Every mutation was caught except RB26. RB26 removes both forge integrity checks at once, so forge passing is expected; the hygiene scan fails it.
+
+Two earlier rows now point at removed code. RB17 and RB18 mutated the 9bd81c0 parser, which `CanonicalDocumentReader` has replaced; their counterparts are RB30 and RB28/RB29.
+
+RB31 was first written as "the trailing check after a required number's digits removed". That version survived because it was an equivalent mutant: the root loop accepts only whitespace, `,` or `}` after a member's value, so `1.0` was refused there anyway. The redundant check was deleted from the reader, and RB31 is now the breakage in the table.
+
+| Id | Deliberate breakage | Tests that failed | First failure | Hygiene scan |
+|---|---|---|---|---|
+| RB24 | the `vectorSha256` assertion in `_runVector` removed, and a space appended to vector 01 (the second review's survivor) | 1: `test_vector_files_match_provenance_pins` | `bytes differ from provenance/TEST_VECTORS.sha256: docs/test-vectors/erc8004-request-binding/01-copied-hash-same-validator.json: 0xdfea… != 0xc3c2…` | fails (`FAIL pinned`) |
+| RB25 | the comparison in `test_vector_files_match_provenance_pins` removed, and a space appended to vector 01 | 1: `test_01_copied_hash_same_validator` | `combined-v0 was written for another version of this vector file: 0xdfea… != 0xc3c2…` | fails (`FAIL pinned`) |
+| RB26 | both removed, and a space appended to vector 01 | **0: survives forge** (21 of 21 pass) | — | fails (`FAIL pinned`) |
+| RB27 | `CanonicalDocumentReader`: a required number given as a JSON string read as its digits (the coercion of Foundry's `parseJsonUint`) | 2: `test_combined_v1_N6_agent_id_as_string`, `test_combined_v1_N7_chain_id_as_string` | `N6-agent-id-as-string, combined: step 3, decision: respond != refuse:parse-failure` | passes |
+| RB28 | `CanonicalDocumentReader`: `\u` escapes in names left undecoded | 3: `test_combined_v1_N10_escaped_duplicate_validator`, `test_combined_v1_N8_escaped_duplicate_agent_id`, `test_combined_v1_P7_escaped_name_once` | `N10-escaped-duplicate-validator, combined: step 3, decision: refuse:validator-mismatch != refuse:parse-failure` | passes |
+| RB29 | `_parseStrict` put back as at 9bd81c0 (Foundry cheatcodes and the raw substring count) | 5: `test_combined_v1_N10_escaped_duplicate_validator`, `test_combined_v1_N6_agent_id_as_string`, `test_combined_v1_N7_chain_id_as_string`, `test_combined_v1_N8_escaped_duplicate_agent_id`, `test_combined_v1_P6_nested_same_named_member` | `N10-escaped-duplicate-validator, combined: step 3, decision: respond != refuse:parse-failure` | passes |
+| RB30 | `CanonicalDocumentReader`: a second root `agentId` accepted | 2: `test_combined_v0_controls`, `test_combined_v1_N8_escaped_duplicate_agent_id` | `N5-duplicate-agent-id, combined: step 3, decision: respond != refuse:parse-failure` | passes |
+| RB31 | `CanonicalDocumentReader`: a fraction after a required number consumed and ignored | 1: `test_combined_v1_N9_agent_id_with_fraction` | `N9-agent-id-with-fraction, combined: step 3, decision: respond != refuse:parse-failure` | passes |
+| RB32 | `CanonicalDocumentReader`: a second root `validator` accepted | 1: `test_combined_v1_N10_escaped_duplicate_validator` | `N10-escaped-duplicate-validator, combined: step 3, decision: respond != refuse:parse-failure` | passes |
+| RB33 | `combined-v1-controls.json`: `count` 8 instead of 7 | 2: `test_combined_v1_every_control_is_run`, `test_vector_files_match_provenance_pins` | `count: 8 != 7` | fails (`FAIL pinned`) |
+| RB34 | `combined-v1.json`: the last hex digit of `sevenVectorOutcomes.sha256` changed | 2: `test_combined_v1_profile_file`, `test_vector_files_match_provenance_pins` | `combined-v1 names another version of combined-v0.json: 0x6443…3aa8 != 0x6443…3aa0` | fails (`FAIL pinned`) |

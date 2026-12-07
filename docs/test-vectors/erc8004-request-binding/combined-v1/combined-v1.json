@@ -1,0 +1,66 @@
+{
+  "corpus": "erc8004-request-binding",
+  "profile": "erc8004.request-binding.combined-v1",
+  "version": 1,
+  "status": "Proposed. Not ERC-8004 text, not pull request 2314, not adopted, not deployed. combined-v0 is kept unchanged next to it (combined-v0/).",
+  "source": {
+    "combinedV0Review": "https://github.com/pipavlo82/erc8373-independent-review/tree/5b9f3b410f2d39ed3374e709af6f244b0332b1fc/erc8004-request-binding-independent-review-20261206",
+    "combinedV0ReviewCommit": "5b9f3b410f2d39ed3374e709af6f244b0332b1fc",
+    "combinedV1Review": "https://github.com/pipavlo82/erc8373-independent-review/tree/8fe9ede67d72ddf71bbc9acc526a0224345f5e8d/erc8004-combined-profile-independent-review-20261207",
+    "combinedV1ReviewCommit": "8fe9ede67d72ddf71bbc9acc526a0224345f5e8d",
+    "reviewFiles": [
+      "FINAL_REPORT_EN.md",
+      "PARSER_ADMISSION_ANALYSIS.md",
+      "MINIMIZED_COUNTEREXAMPLES.md"
+    ],
+    "combinedV0Commit": "9bd81c04fe599df806acc7affe3c38bd3911b481"
+  },
+  "rules": [
+    "1. A request is stored and looked up by (agentId, requestHash). The request event, response event, status lookup and validator queue carry the agentId of the key.",
+    "2. The request document is a JSON text (RFC 8259) whose root value is an object. requestHash is the Keccak-256 of its exact bytes.",
+    "3. The root object MUST have the members agentId, chainId and validator. agentId and chainId MUST be JSON numbers in unsigned-integer form: decimal digits only, no sign, fraction or exponent, below 2^256. validator MUST be a JSON string whose decoded value is \"0x\" followed by 40 hexadecimal digits.",
+    "4. Member names are compared after JSON escape decoding. If agentId, chainId or validator occurs more than once among the root object's members, the document is a parse failure, however each occurrence is spelled. Members of nested objects are not root members and do not count, whatever their names.",
+    "5. Before responding, every conforming validator MUST compare agentId with the key's agent, chainId with the execution chain ID and validator with its own address. On an absent member, a parse failure (a text that is not JSON, a root that is not an object, a required member of the wrong type or form, a duplicated required root member) or a mismatch, it sends no response transaction; it never answers 0 instead.",
+    "6. The registry still enforces the owner/operator authorization of requests and the validator authorization of responses.",
+    "7. A response is counted only for the exact (agentId, requestHash) key that passed the checks."
+  ],
+  "changesFromV0": [
+    "Typed fields: v0 said unsigned integer; v1 requires a JSON number in that form, so the JSON string \"1\" is a parse failure (second review: the v0 harness read it as 1).",
+    "Duplicates: v0's harness rule (a required key occurring more than once, by raw text) becomes a rule on decoded root member names, so an escaped spelling counts and a nested member does not (second review: the v0 harness missed the first and over-counted the second).",
+    "The JSON key validator is named in the rule itself, rather than validatorAddress with a note."
+  ],
+  "open": [
+    "Duplicate optional root members (for example two task members): v1 does not say whether they are a parse failure. The harness accepts them; no control depends on it.",
+    "Duplicate members inside nested objects, of any name: v1 does not say. The harness accepts them; no control depends on it.",
+    "Which value a parser that accepts an open duplicate should use (first or last): v1 does not say.",
+    "Numbers above 2^53 - 1 are valid JSON and accepted, but a JavaScript validator that reads them into a Number loses precision; v1 sets no lower bound.",
+    "Address case: v1 does not require an EIP-55 checksum, and the harness does not check one.",
+    "Text encoding: v1 does not say whether a byte-order mark, invalid UTF-8 or a lone UTF-16 surrogate escape is a parse failure. The harness refuses a lone surrogate escape and does not check UTF-8.",
+    "Serialisation: v1 fixes no key order, whitespace or number formatting; the hash is over the bytes as sent.",
+    "Nesting depth: v1 sets no limit. The harness refuses nesting deeper than 32."
+  ],
+  "implementation": {
+    "reader": "test/erc8004-request-binding/CanonicalDocumentReader.sol (rules 2-4)",
+    "validator": "test/erc8004-request-binding/CombinedProfileCheck.sol (rule 5)",
+    "registry": "test/erc8004-request-binding/KeyedValidationRegistry.sol (rules 1, 6, 7)",
+    "harness": "test/erc8004-request-binding/RequestBindingVectors.t.sol",
+    "refusalOrder": [
+      "parse-failure",
+      "no-agent-id",
+      "no-chain-id",
+      "no-validator",
+      "agent-mismatch",
+      "chain-mismatch",
+      "validator-mismatch"
+    ]
+  },
+  "sevenVectorOutcomes": {
+    "file": "combined-v0/combined-v0.json",
+    "sha256": "0x644395f25953775ee4e77169611246846e890658435cef448479700b8c343aa8",
+    "note": "v1 gives each of the seven vectors the outcome combined-v0.json gives it: every vector document already has typed fields and no duplicates, except 05, which has no agentId. The harness runs the combined column under v1's reader against that file."
+  },
+  "controls": {
+    "file": "combined-v1/combined-v1-controls.json",
+    "alsoRun": "combined-v0/combined-v0-controls.json: all ten controls give the same result under v1's reader."
+  }
+}

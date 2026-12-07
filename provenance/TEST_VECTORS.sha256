@@ -8,3 +8,5 @@ dc488d72f7ff6ea3ccfd6524300c9b231e164e4d4d96c126a9dae706cbed918d  docs/test-vect
 0b164497f20e6d1cb4951a63364efbc5c1b4e4983fe7656fbc227f4fa868fb71  docs/test-vectors/erc8004-request-binding/07-mismatched-validator.json
 73ab833fc1c089d44cc77e1189491210e6b6ed7018bd2587d9142b8ce4cf4b0f  docs/test-vectors/erc8004-request-binding/combined-v0/combined-v0-controls.json
 644395f25953775ee4e77169611246846e890658435cef448479700b8c343aa8  docs/test-vectors/erc8004-request-binding/combined-v0/combined-v0.json
+8dab212e9100f428d070963da8cbab73395645f2e704cf148b5fc0a9a4b16f60  docs/test-vectors/erc8004-request-binding/combined-v1/combined-v1-controls.json
+bddf5e7d5504985f4aefedf7240d38762504a66118dba646054a4feaf439bc7f  docs/test-vectors/erc8004-request-binding/combined-v1/combined-v1.json
