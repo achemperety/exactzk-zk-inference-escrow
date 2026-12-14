@@ -1,0 +1,42 @@
+{
+  "corpus": "erc8004-settlement-replay",
+  "version": 1,
+  "id": "00-positive-control",
+  "title": "First presentation, everything matches",
+  "description": "A valid receipt presented once to the consumer it names, on its chain and registry, for its validator, agent, asset and amount, before expiry. Both columns accept and consume it.",
+  "priorState": {
+    "consumedReceiptIds": []
+  },
+  "receipt": {
+    "receiptId": "0x2ced937c1d4009e17d8a0e97b819c32ab50d41fb727928f1f78bf663a62e381f",
+    "consumer": "0x1111111111111111111111111111111111111111",
+    "chainId": 31337,
+    "registry": "0x4444444444444444444444444444444444444444",
+    "validator": "0x3333333333333333333333333333333333333333",
+    "agentId": 7,
+    "asset": "0x5555555555555555555555555555555555555555",
+    "amount": "100",
+    "issuedAt": 1765728000,
+    "expiresAt": 1765814400
+  },
+  "presentation": {
+    "consumer": "0x1111111111111111111111111111111111111111",
+    "chainId": 31337,
+    "registry": "0x4444444444444444444444444444444444444444",
+    "validator": "0x3333333333333333333333333333333333333333",
+    "agentId": 7,
+    "asset": "0x5555555555555555555555555555555555555555",
+    "amount": "100",
+    "presentedAt": 1765731600
+  },
+  "expected": {
+    "control": {
+      "decision": "accept",
+      "reason": null
+    },
+    "settlementReplay": {
+      "decision": "accept",
+      "reason": null
+    }
+  }
+}

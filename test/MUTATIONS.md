@@ -1082,3 +1082,35 @@ RB31 was first written as "the trailing check after a required number's digits r
 | RB32 | `CanonicalDocumentReader`: a second root `validator` accepted | 1: `test_combined_v1_N10_escaped_duplicate_validator` | `N10-escaped-duplicate-validator, combined: step 3, decision: respond != refuse:parse-failure` | passes |
 | RB33 | `combined-v1-controls.json`: `count` 8 instead of 7 | 2: `test_combined_v1_every_control_is_run`, `test_vector_files_match_provenance_pins` | `count: 8 != 7` | fails (`FAIL pinned`) |
 | RB34 | `combined-v1.json`: the last hex digit of `sevenVectorOutcomes.sha256` changed | 2: `test_combined_v1_profile_file`, `test_vector_files_match_provenance_pins` | `combined-v1 names another version of combined-v0.json: 0x6443…3aa8 != 0x6443…3aa0` | fails (`FAIL pinned`) |
+
+## ERC-8004 settlement-replay corpus (`test/erc8004-settlement-replay/`, `docs/test-vectors/erc8004-settlement-replay/`)
+
+Run on 2026-12-15. 23 breakages, each run with `--match-path 'test/erc8004-settlement-replay/*'` and then undone; the edited files were restored byte for byte. Forge caught 22. SR20 changes no value a test reads once the pin assertion is gone; the hygiene scan fails it (`FAIL pinned`), as it does SR19, SR21 and SR22.
+
+SR1–SR12 are in `SettlementReplayCheck`. SR3, SR4, SR10 and SR11 pass all eight of the profile's vectors. Only this repository's own tests (`test_ours_*`) catch them.
+
+| Id | Deliberate breakage | Tests that failed | First failure |
+|---|---|---|---|
+| SR1 | `consumer` not compared | 2: `test_07_cross_consumer_replay`, `test_ours_check_order` | `07-cross-consumer-replay, settlementReplay: decision: accept != refuse` |
+| SR2 | `chainId` not compared | 2: `test_05_chain_registry_mismatch`, `test_ours_check_order` | `05-chain-registry-mismatch, settlementReplay: reason: registry-mismatch != chain-mismatch` |
+| SR3 | `registry` not compared | 1: `test_ours_check_order` | `validator-mismatch != registry-mismatch` |
+| SR4 | `validator` not compared | 1: `test_ours_check_order` | `agent-mismatch != validator-mismatch` |
+| SR5 | `agentId` not compared | 2: `test_06_agent_mismatch`, `test_ours_check_order` | `06-agent-mismatch, settlementReplay: decision: accept != refuse` |
+| SR6 | `asset` not compared | 2: `test_02_asset_mismatch`, `test_ours_check_order` | `02-asset-mismatch, settlementReplay: decision: accept != refuse` |
+| SR7 | `amount` not compared | 3: `test_03_amount_mismatch`, `test_ours_check_order`, `test_ours_only_acceptance_consumes` | `03-amount-mismatch, settlementReplay: decision: accept != refuse` |
+| SR8 | the expiry not checked | 2: `test_04_expired`, `test_ours_check_order` | `04-expired, settlementReplay: decision: accept != refuse` |
+| SR9 | the consumption not checked | 3: `test_01_double_consumption`, `test_ours_check_order`, `test_ours_only_acceptance_consumes` | `01-double-consumption, settlementReplay: decision: accept != refuse` |
+| SR10 | the expiry exclusive (`>=`) | 2: `test_ours_check_order`, `test_ours_expiry_is_inclusive` | `expired != already-consumed` |
+| SR11 | the agent and asset checks swapped | 1: `test_ours_check_order` | `asset-mismatch != agent-mismatch` |
+| SR12 | the registry checked before the chain | 2: `test_05_chain_registry_mismatch`, `test_ours_check_order` | `05-chain-registry-mismatch, settlementReplay: reason: registry-mismatch != chain-mismatch` |
+| SR13 | `SettlementConsumer`: accepting does not consume | 8: `test_ours_only_acceptance_consumes` and every vector but 01 | `00-positive-control, control: consumed afterwards: false != true` |
+| SR14 | `SettlementConsumer`: a refusal consumes | 7: `test_ours_only_acceptance_consumes` and vectors 02 to 07 | `02-asset-mismatch, settlementReplay: consumed afterwards: true != false` |
+| SR15 | harness: the `control` column applies the profile | 7: vectors 01 to 07 | `01-double-consumption, control: decision: refuse != accept` |
+| SR16 | harness: the state not reverted between the columns | 8: every vector | `00-positive-control, settlementReplay: decision: refuse != accept` |
+| SR17 | harness: `priorState` not put in place | 1: `test_01_double_consumption` | `01-double-consumption, settlementReplay: decision: accept != refuse` |
+| SR18 | harness: `reason` read with `vm.parseJsonString` (null becomes `"null"`) | 8: every vector | `00-positive-control, control: reason:  != null` |
+| SR19 | a space appended to vector 02 | 1: `test_02_asset_mismatch` | `the file's bytes are not those published at 659095d: 0xf1d9… != 0x8ed9…` |
+| SR20 | the pin assertion removed, and a space appended to vector 02 | **0: survives forge** (12 of 12 pass) | — |
+| SR21 | the pin assertion removed, and an asset in vector 03 cut to 37 hex digits | 2: `test_03_amount_mismatch`, `test_ours_only_acceptance_consumes` | `not 40 hex digits: .presentation.asset: 39 != 42` |
+| SR22 | the pin assertion removed, and an `authorizationId` added to vector 00's receipt | 1: `test_00_positive_control` | `receipt fields: 11 != 10` |
+| SR23 | an extra `zz-extra.json` in the vector folder | 1: `test_every_vector_in_the_folder_is_run` | `number of .json files in the folder: 9 != 8` |

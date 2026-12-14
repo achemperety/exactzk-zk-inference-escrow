@@ -1,0 +1,42 @@
+{
+  "corpus": "erc8004-settlement-replay",
+  "version": 1,
+  "id": "02-asset-mismatch",
+  "title": "Receipt for one asset presented as another",
+  "description": "The receipt settles asset 0x5555555555555555555555555555555555555555; the presentation claims asset 0x6666666666666666666666666666666666666666, amount unchanged.",
+  "priorState": {
+    "consumedReceiptIds": []
+  },
+  "receipt": {
+    "receiptId": "0x9b8fc526ee7a4a434ddc6ee2a41eb6918c675fce37b8f1fa1e03f302be4f27d8",
+    "consumer": "0x1111111111111111111111111111111111111111",
+    "chainId": 31337,
+    "registry": "0x4444444444444444444444444444444444444444",
+    "validator": "0x3333333333333333333333333333333333333333",
+    "agentId": 7,
+    "asset": "0x5555555555555555555555555555555555555555",
+    "amount": "100",
+    "issuedAt": 1765728000,
+    "expiresAt": 1765814400
+  },
+  "presentation": {
+    "consumer": "0x1111111111111111111111111111111111111111",
+    "chainId": 31337,
+    "registry": "0x4444444444444444444444444444444444444444",
+    "validator": "0x3333333333333333333333333333333333333333",
+    "agentId": 7,
+    "asset": "0x6666666666666666666666666666666666666666",
+    "amount": "100",
+    "presentedAt": 1765731600
+  },
+  "expected": {
+    "control": {
+      "decision": "accept",
+      "reason": null
+    },
+    "settlementReplay": {
+      "decision": "refuse",
+      "reason": "asset-mismatch"
+    }
+  }
+}

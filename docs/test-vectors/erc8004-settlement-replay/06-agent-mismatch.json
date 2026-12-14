@@ -1,0 +1,42 @@
+{
+  "corpus": "erc8004-settlement-replay",
+  "version": 1,
+  "id": "06-agent-mismatch",
+  "title": "Receipt for one agent claimed for another",
+  "description": "The receipt names agentId 7 under validatorV; the presentation claims agentId 8, validator unchanged.",
+  "priorState": {
+    "consumedReceiptIds": []
+  },
+  "receipt": {
+    "receiptId": "0x91d924e5ca7c87b9e4400988965fe76391af84e6712a87dc19d94da7ff627bc2",
+    "consumer": "0x1111111111111111111111111111111111111111",
+    "chainId": 31337,
+    "registry": "0x4444444444444444444444444444444444444444",
+    "validator": "0x3333333333333333333333333333333333333333",
+    "agentId": 7,
+    "asset": "0x5555555555555555555555555555555555555555",
+    "amount": "100",
+    "issuedAt": 1765728000,
+    "expiresAt": 1765814400
+  },
+  "presentation": {
+    "consumer": "0x1111111111111111111111111111111111111111",
+    "chainId": 31337,
+    "registry": "0x4444444444444444444444444444444444444444",
+    "validator": "0x3333333333333333333333333333333333333333",
+    "agentId": 8,
+    "asset": "0x5555555555555555555555555555555555555555",
+    "amount": "100",
+    "presentedAt": 1765731600
+  },
+  "expected": {
+    "control": {
+      "decision": "accept",
+      "reason": null
+    },
+    "settlementReplay": {
+      "decision": "refuse",
+      "reason": "agent-mismatch"
+    }
+  }
+}

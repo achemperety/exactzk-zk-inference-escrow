@@ -7,7 +7,7 @@ Four lists of hashes live in this folder:
 | File | What it lists | Checked by |
 |---|---|---|
 | `COPIED_FILES.sha256` | every carried-over file as it is in this repository | `scripts/hygiene_scan.sh`, on every run |
-| `TEST_VECTORS.sha256` | the test vectors in `docs/test-vectors/`, which hold values read from the chain; not carried over | `scripts/hygiene_scan.sh`, on every run |
+| `TEST_VECTORS.sha256` | the test vectors in `docs/test-vectors/`; not carried over from the private repository. Those in `erc8004-settlement-replay/`, and their `LICENSE`, are copied from the profile's public repository (that folder's README) | `scripts/hygiene_scan.sh`, on every run |
 | `SRS.sha256` | the two structured reference strings, which are not stored here | `scripts/fetch_srs.sh`, before it puts a downloaded file in place |
 | `SOURCE_ORIGINALS.sha256` | the source repository's version of each file that was changed after copying | nothing here: those versions are not in this repository |
 

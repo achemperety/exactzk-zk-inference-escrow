@@ -1,0 +1,42 @@
+{
+  "corpus": "erc8004-settlement-replay",
+  "version": 1,
+  "id": "03-amount-mismatch",
+  "title": "Receipt amount inflated at presentation",
+  "description": "The receipt settles 100 (smallest units, as a decimal string); the presentation claims 1000, asset unchanged.",
+  "priorState": {
+    "consumedReceiptIds": []
+  },
+  "receipt": {
+    "receiptId": "0x066a354f4259e97cd382b2de6a281cd08b20dccb594c96274491f7d3c0014d69",
+    "consumer": "0x1111111111111111111111111111111111111111",
+    "chainId": 31337,
+    "registry": "0x4444444444444444444444444444444444444444",
+    "validator": "0x3333333333333333333333333333333333333333",
+    "agentId": 7,
+    "asset": "0x5555555555555555555555555555555555555555",
+    "amount": "100",
+    "issuedAt": 1765728000,
+    "expiresAt": 1765814400
+  },
+  "presentation": {
+    "consumer": "0x1111111111111111111111111111111111111111",
+    "chainId": 31337,
+    "registry": "0x4444444444444444444444444444444444444444",
+    "validator": "0x3333333333333333333333333333333333333333",
+    "agentId": 7,
+    "asset": "0x5555555555555555555555555555555555555555",
+    "amount": "1000",
+    "presentedAt": 1765731600
+  },
+  "expected": {
+    "control": {
+      "decision": "accept",
+      "reason": null
+    },
+    "settlementReplay": {
+      "decision": "refuse",
+      "reason": "amount-mismatch"
+    }
+  }
+}

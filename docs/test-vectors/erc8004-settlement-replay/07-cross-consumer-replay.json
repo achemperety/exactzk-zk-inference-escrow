@@ -1,0 +1,42 @@
+{
+  "corpus": "erc8004-settlement-replay",
+  "version": 1,
+  "id": "07-cross-consumer-replay",
+  "title": "Receipt bound to consumerA presented to consumerB",
+  "description": "The receipt names consumerA and was never consumed anywhere; it is presented to consumerB, whose own consumed set is empty. Per-consumer consumption alone cannot catch this; the consumer binding in the receipt must be checked.",
+  "priorState": {
+    "consumedReceiptIds": []
+  },
+  "receipt": {
+    "receiptId": "0xa3b442f2a7c74279d0758e7037cf556e35623da0fd627c8702e68035521fbae6",
+    "consumer": "0x1111111111111111111111111111111111111111",
+    "chainId": 31337,
+    "registry": "0x4444444444444444444444444444444444444444",
+    "validator": "0x3333333333333333333333333333333333333333",
+    "agentId": 7,
+    "asset": "0x5555555555555555555555555555555555555555",
+    "amount": "100",
+    "issuedAt": 1765728000,
+    "expiresAt": 1765814400
+  },
+  "presentation": {
+    "consumer": "0x2222222222222222222222222222222222222222",
+    "chainId": 31337,
+    "registry": "0x4444444444444444444444444444444444444444",
+    "validator": "0x3333333333333333333333333333333333333333",
+    "agentId": 7,
+    "asset": "0x5555555555555555555555555555555555555555",
+    "amount": "100",
+    "presentedAt": 1765731600
+  },
+  "expected": {
+    "control": {
+      "decision": "accept",
+      "reason": null
+    },
+    "settlementReplay": {
+      "decision": "refuse",
+      "reason": "consumer-mismatch"
+    }
+  }
+}

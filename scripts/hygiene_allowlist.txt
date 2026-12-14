@@ -55,6 +55,15 @@ hash 0xdbda1821b80551c9d65939329250298aa3472ba22feea921c0cf5d620ea67b97  # Anvil
 hash 0x2a871d0798f97d79848a013d4936a73bf4cc922c825d33c1cf7073dff6d409c6  # Anvil default private key 9 (public test key)
 addr 0x5fbdb2315678afecb367f032d93f642f64180aa3  # first contract created by Anvil default account 0 on a fresh local node
 
+# ── Placeholder addresses of the settlement-replay vectors (docs/test-vectors/erc8004-settlement-replay/) ──
+addr 0x1111111111111111111111111111111111111111  # placeholder in those vectors: consumerA
+addr 0x2222222222222222222222222222222222222222  # placeholder in those vectors: consumerB
+addr 0x3333333333333333333333333333333333333333  # placeholder in those vectors: validator
+addr 0x4444444444444444444444444444444444444444  # placeholder in those vectors: registry
+addr 0x5555555555555555555555555555555555555555  # placeholder in those vectors: asset
+addr 0x6666666666666666666666666666666666666666  # placeholder in those vectors: another asset
+addr 0x7777777777777777777777777777777777777777  # placeholder in those vectors: another registry
+
 # ── Content hashes of pinned files (circuits/spike-mlp/MANIFEST.md) ─────────
 hash 0x13cff0426abe00c941934bdd6bb7757f2e703fb9f6862bf08a783eeca08b4ff2  # keccak256 of the solo circuit's vk.key
 hash 0xdd03fb0c69e96cc02cbcc6bed8ef51665f934c01cddaf2a855bd1c7fce94675f  # keccak256 of the K=8 circuit's vk.key
