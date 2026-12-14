@@ -110,6 +110,8 @@ From `SP1_SWEEP_STEP=1 forge test -vv --match-test depth_probe` on 2026-12-06 (2
 
 The default pass (`forge test -vv --match-test depth_probe`, 8 s; the whole suite takes about 20 s) tries 7,131, 8,933, 7,519 and 9,050 budgets. It finds the same first calls, the same least accepted budgets and the same maxima at the same budgets. Its counts of budgets answered `false` are 6,626 and 6,594 for the two Groth16 verifiers, and 0 for the Plonk ones.
 
+**Independent reproduction:** [babyblueviper1 replayed commit `6e45134`](https://ethereum-magicians.org/t/erc-8535-content-addressed-proof-verifier-registry/30598/19) from this README alone (forge 1.7.1, the forge-std submodule, no RPC): 19/19 tests pass, and the four maxima match at the same budgets. That was the default pass; the `SP1_SWEEP_STEP=1` pass was not run. Separately, they recomputed the keccak256 of each vendored `fixtures/onchain/*.hex` and of the code at its Ethereum mainnet address, and the two agree. The adapter and the sweep are unchanged since `6e45134`.
+
 - **Adapter code hash:** `0x5eb6a7bbac8f237f99f2d5990db4f94188d5315c5ab1811193c27a11b662706b`, one for every program.
 - **Entry ids** (`test_entries`, with the floors above): v4 Groth16 `0xb36cf622…6c71`, v4 Plonk `0x44f75344…a091`, v6 Groth16 `0x66ffb3c2…6f7e`, v6 Plonk `0x9395e5cc…4d98`.
 - **Depth 3:** adapter → verifier → the verifier's own `this.Verify` → precompile.
