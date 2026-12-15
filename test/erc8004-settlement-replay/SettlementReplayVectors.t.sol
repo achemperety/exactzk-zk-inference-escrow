@@ -8,7 +8,7 @@ import {SettlementConsumer} from "./SettlementConsumer.sol";
 
 /// Runs every vector in docs/test-vectors/erc8004-settlement-replay/ in its two columns. The vectors,
 /// the check order and the refusal reasons are the profile erc8004-settlement-replay by Asin-hhc.org
-/// (github.com/dbottrader/asin-hhc-recovered-data at 659095d); that folder's README has the credit, the
+/// (github.com/dbottrader/asin-hhc-recovered-data at 3811ced); that folder's README has the credit, the
 /// results and what the envelope leaves open.
 ///
 /// - `control`: a consumer that checks none of the bindings.
@@ -18,7 +18,7 @@ import {SettlementConsumer} from "./SettlementConsumer.sol";
 /// `presentation.presentedAt`, so those three come from the execution and not from the caller.
 ///
 /// The tests named `test_ours_*` are this repository's, not the profile's. They cover rules its README
-/// states and its eight vectors do not exercise.
+/// states and its vectors do not exercise.
 contract SettlementReplayVectorsTest is Test {
     string internal constant DIR = "docs/test-vectors/erc8004-settlement-replay/";
 
@@ -27,9 +27,9 @@ contract SettlementReplayVectorsTest is Test {
         bytes32 pin;
     }
 
-    /// The SHA-256 of each file at 659095d, as that commit's SHA256SUMS gives it. All but 02 are also
-    /// the pins of post 523 (the README explains 02).
-    function _vectors() internal pure returns (Vector[8] memory) {
+    /// The SHA-256 of each file at 3811ced, as that commit's SHA256SUMS gives it. 00-07 are unchanged
+    /// since 659095d. All but 02 are also the pins posted in posts 523 and 530 (the README explains 02).
+    function _vectors() internal pure returns (Vector[9] memory) {
         return [
             Vector("00-positive-control", 0xf00033c38898a44330300cff76ead8d0ebe0b8ed19f6354432783dd79efcf976),
             Vector("01-double-consumption", 0x6ceebdbb71602260dd662e117a33f1d2a4377b331c522f01658c4fc642de93f6),
@@ -38,7 +38,11 @@ contract SettlementReplayVectorsTest is Test {
             Vector("04-expired", 0x118366db9f804793348b84c84eb3b0e333e10eacc7df8d5527d9bd63a969d045),
             Vector("05-chain-registry-mismatch", 0xd52a25fb5fc05add48859cf5457494cb8f8db4829a5749f0ae23ebe3993d6c61),
             Vector("06-agent-mismatch", 0xcfd04ff962e1128be6c25f3c28d4c7cca9a8681ff8dbdc6a20f2b9dd0feefe07),
-            Vector("07-cross-consumer-replay", 0xadf5b827d3211ae51723019c8c08366db09762b809aa720f878b55fe08344977)
+            Vector("07-cross-consumer-replay", 0xadf5b827d3211ae51723019c8c08366db09762b809aa720f878b55fe08344977),
+            Vector(
+                "08-same-authorization-different-receipt",
+                0xf32ff1fd6e0b39fa7a7917a31fae2ac5cd613e56cf8e9a9779a5e042a657d0ad
+            )
         ];
     }
 
@@ -74,6 +78,10 @@ contract SettlementReplayVectorsTest is Test {
         _runVector(7);
     }
 
+    function test_08_same_authorization_different_receipt() public {
+        _runVector(8);
+    }
+
     /// A vector added to the folder without a test above would never run.
     function test_every_vector_in_the_folder_is_run() public view {
         VmSafe.DirEntry[] memory entries = vm.readDir(DIR);
@@ -81,7 +89,7 @@ contract SettlementReplayVectorsTest is Test {
         for (uint256 i; i < entries.length; i++) {
             if (vm.contains(entries[i].path, ".json")) files++;
         }
-        Vector[8] memory v = _vectors();
+        Vector[9] memory v = _vectors();
         assertEq(files, v.length, "number of .json files in the folder");
         for (uint256 i; i < v.length; i++) {
             assertTrue(vm.exists(_path(v[i].name)), string.concat("missing vector file ", v[i].name));
@@ -90,11 +98,13 @@ contract SettlementReplayVectorsTest is Test {
 
     // ── ours: rules the README states and the vectors do not exercise ────────
 
-    /// All nine checks fail at first, then are repaired one at a time in the profile's order. Each
+    /// All ten checks fail at first, then are repaired one at a time in the profile's order. Each
     /// repair must bring up the next reason. The vectors fix only that chain comes before registry, and
     /// never give `registry-mismatch` or `validator-mismatch`.
     function test_ours_check_order() public view {
         (SettlementReceipt memory r, Presentation memory good) = _load(vm.readFile(_path("00-positive-control")));
+        r.hasAuthorizationId = true;
+        r.authorizationId = sha256("an authorization");
         Presentation memory p = Presentation({
             consumer: address(0xbad),
             chainId: good.chainId + 1,
@@ -105,24 +115,25 @@ contract SettlementReplayVectorsTest is Test {
             amount: good.amount + 1,
             presentedAt: r.expiresAt + 1
         });
-        assertEq(SettlementReplayCheck.refusal(r, p, true), "consumer-mismatch");
+        assertEq(SettlementReplayCheck.refusal(r, p, true, true), "consumer-mismatch");
         p.consumer = good.consumer;
-        assertEq(SettlementReplayCheck.refusal(r, p, true), "chain-mismatch");
+        assertEq(SettlementReplayCheck.refusal(r, p, true, true), "chain-mismatch");
         p.chainId = good.chainId;
-        assertEq(SettlementReplayCheck.refusal(r, p, true), "registry-mismatch");
+        assertEq(SettlementReplayCheck.refusal(r, p, true, true), "registry-mismatch");
         p.registry = good.registry;
-        assertEq(SettlementReplayCheck.refusal(r, p, true), "validator-mismatch");
+        assertEq(SettlementReplayCheck.refusal(r, p, true, true), "validator-mismatch");
         p.validator = good.validator;
-        assertEq(SettlementReplayCheck.refusal(r, p, true), "agent-mismatch");
+        assertEq(SettlementReplayCheck.refusal(r, p, true, true), "agent-mismatch");
         p.agentId = good.agentId;
-        assertEq(SettlementReplayCheck.refusal(r, p, true), "asset-mismatch");
+        assertEq(SettlementReplayCheck.refusal(r, p, true, true), "asset-mismatch");
         p.asset = good.asset;
-        assertEq(SettlementReplayCheck.refusal(r, p, true), "amount-mismatch");
+        assertEq(SettlementReplayCheck.refusal(r, p, true, true), "amount-mismatch");
         p.amount = good.amount;
-        assertEq(SettlementReplayCheck.refusal(r, p, true), "expired");
+        assertEq(SettlementReplayCheck.refusal(r, p, true, true), "expired");
         p.presentedAt = r.expiresAt;
-        assertEq(SettlementReplayCheck.refusal(r, p, true), "already-consumed");
-        assertEq(SettlementReplayCheck.refusal(r, p, false), "", "nothing left to refuse");
+        assertEq(SettlementReplayCheck.refusal(r, p, true, true), "already-consumed");
+        assertEq(SettlementReplayCheck.refusal(r, p, false, true), "authorization-consumed");
+        assertEq(SettlementReplayCheck.refusal(r, p, false, false), "", "nothing left to refuse");
     }
 
     /// Expiry is inclusive. Vector 04 covers only the second after `expiresAt`.
@@ -130,7 +141,7 @@ contract SettlementReplayVectorsTest is Test {
         (SettlementReceipt memory r, Presentation memory p) = _load(vm.readFile(_path("04-expired")));
         assertEq(p.presentedAt, r.expiresAt + 1, "vector 04 is one second late");
         p.presentedAt = r.expiresAt;
-        assertEq(SettlementReplayCheck.refusal(r, p, false), "", "at expiresAt");
+        assertEq(SettlementReplayCheck.refusal(r, p, false, false), "", "at expiresAt");
     }
 
     /// A refusal consumes nothing: the same receipt, refused for its amount, is then accepted as issued.
@@ -152,18 +163,45 @@ contract SettlementReplayVectorsTest is Test {
         assertEq(control.payments(), 2, "the control pays twice");
     }
 
+    /// Vector 08's pair: with nothing consumed before, its receipt is accepted, and that consumes the
+    /// authorization too. The same authorization under another fresh receiptId is then refused. (The
+    /// pair was suggested in post 531 of the ERC-8004 discussion.)
+    function test_ours_acceptance_consumes_the_authorization() public {
+        (SettlementReceipt memory r, Presentation memory p) =
+            _load(vm.readFile(_path("08-same-authorization-different-receipt")));
+        assertTrue(r.hasAuthorizationId, "vector 08 names an authorization");
+        SettlementConsumer c = _consumerAt(p, true);
+        assertEq(_present(c, r, p), "", "first presentation");
+        assertTrue(c.consumed(r.receiptId), "receipt consumed");
+        assertTrue(c.authorizationConsumed(r.authorizationId), "authorization consumed");
+
+        r.receiptId = sha256("another fresh receipt for the same authorization");
+        assertEq(_present(c, r, p), "authorization-consumed", "fresh receiptId");
+        assertFalse(c.consumed(r.receiptId), "a refusal consumed the receipt");
+        assertEq(c.payments(), 1, "payments");
+    }
+
     // ── one vector, two columns ──────────────────────────────────────────────
 
     function _runVector(uint256 index) internal {
         Vector memory v = _vectors()[index];
         string memory json = vm.readFile(_path(v.name));
-        assertEq(sha256(bytes(json)), v.pin, "the file's bytes are not those published at 659095d");
+        assertEq(sha256(bytes(json)), v.pin, "the file's bytes are not those published at 3811ced");
         assertEq(vm.parseJsonString(json, ".corpus"), "erc8004-settlement-replay", "corpus");
         assertEq(_number(json, ".version"), 1, "format version");
         assertEq(vm.parseJsonString(json, ".id"), v.name, "id matches the file name");
         // A field or a column this harness does not know must fail, not be skipped.
-        assertEq(vm.parseJsonKeys(json, ".priorState").length, 1, "priorState fields");
-        assertEq(vm.parseJsonKeys(json, ".receipt").length, 10, "receipt fields");
+        // The two fields vector 08 added are optional; nothing else is.
+        assertEq(
+            vm.parseJsonKeys(json, ".priorState").length,
+            vm.keyExistsJson(json, ".priorState.consumedAuthorizationIds") ? 2 : 1,
+            "priorState fields"
+        );
+        assertEq(
+            vm.parseJsonKeys(json, ".receipt").length,
+            vm.keyExistsJson(json, ".receipt.authorizationId") ? 11 : 10,
+            "receipt fields"
+        );
         assertEq(vm.parseJsonKeys(json, ".presentation").length, 8, "presentation fields");
         assertEq(vm.parseJsonKeys(json, ".expected").length, 2, "columns");
 
@@ -180,7 +218,14 @@ contract SettlementReplayVectorsTest is Test {
         for (uint256 i; i < prior.length; i++) {
             c.seedConsumed(prior[i]);
         }
+        if (vm.keyExistsJson(json, ".priorState.consumedAuthorizationIds")) {
+            prior = vm.parseJsonBytes32Array(json, ".priorState.consumedAuthorizationIds");
+            for (uint256 i; i < prior.length; i++) {
+                c.seedAuthorizationConsumed(prior[i]);
+            }
+        }
         bool consumedBefore = c.consumed(r.receiptId);
+        bool authorizationBefore = c.authorizationConsumed(r.authorizationId);
 
         string memory reason = _present(c, r, p);
         bool accepted = bytes(reason).length == 0;
@@ -195,8 +240,16 @@ contract SettlementReplayVectorsTest is Test {
         );
         assertEq(reason, _reason(json, string.concat(e, ".reason")), string.concat(what, "reason"));
 
-        // The profile: accepting consumes the receipt together with the payment; refusing does neither.
+        // The profile: accepting consumes the receipt, and its authorization, together with the payment;
+        // refusing does none of it.
         assertEq(c.consumed(r.receiptId), accepted || consumedBefore, string.concat(what, "consumed afterwards"));
+        if (r.hasAuthorizationId) {
+            assertEq(
+                c.authorizationConsumed(r.authorizationId),
+                accepted || authorizationBefore,
+                string.concat(what, "authorization consumed afterwards")
+            );
+        }
         assertEq(c.payments(), accepted ? 1 : 0, string.concat(what, "payments"));
         assertEq(c.paid(p.asset), accepted ? p.amount : 0, string.concat(what, "paid"));
     }
@@ -221,9 +274,9 @@ contract SettlementReplayVectorsTest is Test {
     // The profile's reference checker compares JSON values as they are written; this harness compares
     // decoded ones. The two agree only if each value has a single spelling, so the spelling is checked.
 
-    function _load(string memory json) internal pure returns (SettlementReceipt memory r, Presentation memory p) {
+    function _load(string memory json) internal view returns (SettlementReceipt memory r, Presentation memory p) {
         r = SettlementReceipt({
-            receiptId: vm.parseJsonBytes32(json, ".receipt.receiptId"),
+            receiptId: _id(json, ".receipt.receiptId"),
             consumer: _address(json, ".receipt.consumer"),
             chainId: _number(json, ".receipt.chainId"),
             registry: _address(json, ".receipt.registry"),
@@ -232,8 +285,11 @@ contract SettlementReplayVectorsTest is Test {
             asset: _address(json, ".receipt.asset"),
             amount: _decimal(json, ".receipt.amount"),
             issuedAt: _number(json, ".receipt.issuedAt"),
-            expiresAt: _number(json, ".receipt.expiresAt")
+            expiresAt: _number(json, ".receipt.expiresAt"),
+            hasAuthorizationId: vm.keyExistsJson(json, ".receipt.authorizationId"),
+            authorizationId: bytes32(0)
         });
+        if (r.hasAuthorizationId) r.authorizationId = _id(json, ".receipt.authorizationId");
         p = Presentation({
             consumer: _address(json, ".presentation.consumer"),
             chainId: _number(json, ".presentation.chainId"),
@@ -252,6 +308,14 @@ contract SettlementReplayVectorsTest is Test {
         assertEq(bytes(s).length, 42, string.concat("not 40 hex digits: ", key));
         a = vm.parseAddress(s);
         assertEq(s, vm.toLowercase(vm.toString(a)), string.concat("not lowercase: ", key));
+    }
+
+    /// 0x and 64 lowercase hex digits.
+    function _id(string memory json, string memory key) internal pure returns (bytes32 v) {
+        string memory s = vm.parseJsonString(json, key);
+        assertEq(bytes(s).length, 66, string.concat("not 64 hex digits: ", key));
+        v = vm.parseBytes32(s);
+        assertEq(s, vm.toString(v), string.concat("not lowercase: ", key));
     }
 
     /// A JSON number. `vm.parseJsonUint` alone would also take a string.

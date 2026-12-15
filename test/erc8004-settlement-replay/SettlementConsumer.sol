@@ -13,6 +13,7 @@ contract SettlementConsumer {
     bool public immutable applyProfile;
 
     mapping(bytes32 receiptId => bool) public consumed;
+    mapping(bytes32 authorizationId => bool) public authorizationConsumed;
     mapping(address asset => uint256) public paid;
     uint256 public payments;
 
@@ -21,7 +22,8 @@ contract SettlementConsumer {
     }
 
     /// The consumer, the chain and the time come from where the call runs; the caller claims the rest.
-    /// Accepting consumes the receipt and books the payment in one call. Refusing changes nothing.
+    /// Accepting consumes the receipt, and the authorization it names, and books the payment in one call.
+    /// Refusing changes nothing.
     function present(
         SettlementReceipt calldata r,
         address registry,
@@ -41,10 +43,13 @@ contract SettlementConsumer {
                 amount: amount,
                 presentedAt: block.timestamp
             });
-            reason = SettlementReplayCheck.refusal(r, p, consumed[r.receiptId]);
+            reason = SettlementReplayCheck.refusal(
+                r, p, consumed[r.receiptId], r.hasAuthorizationId && authorizationConsumed[r.authorizationId]
+            );
             if (bytes(reason).length != 0) return reason;
         }
         consumed[r.receiptId] = true;
+        if (r.hasAuthorizationId) authorizationConsumed[r.authorizationId] = true;
         paid[asset] += amount;
         payments++;
     }
@@ -52,5 +57,10 @@ contract SettlementConsumer {
     /// Puts a vector's `priorState` in place.
     function seedConsumed(bytes32 receiptId) external {
         consumed[receiptId] = true;
+    }
+
+    /// Puts a vector's `priorState.consumedAuthorizationIds` in place.
+    function seedAuthorizationConsumed(bytes32 authorizationId) external {
+        authorizationConsumed[authorizationId] = true;
     }
 }

@@ -18,4 +18,5 @@ f00033c38898a44330300cff76ead8d0ebe0b8ed19f6354432783dd79efcf976  docs/test-vect
 d52a25fb5fc05add48859cf5457494cb8f8db4829a5749f0ae23ebe3993d6c61  docs/test-vectors/erc8004-settlement-replay/05-chain-registry-mismatch.json
 cfd04ff962e1128be6c25f3c28d4c7cca9a8681ff8dbdc6a20f2b9dd0feefe07  docs/test-vectors/erc8004-settlement-replay/06-agent-mismatch.json
 adf5b827d3211ae51723019c8c08366db09762b809aa720f878b55fe08344977  docs/test-vectors/erc8004-settlement-replay/07-cross-consumer-replay.json
+f32ff1fd6e0b39fa7a7917a31fae2ac5cd613e56cf8e9a9779a5e042a657d0ad  docs/test-vectors/erc8004-settlement-replay/08-same-authorization-different-receipt.json
 e7c3c7803210207bddf4d18925c58b8bd5604e8a9b100b0a0a4ad67e558611c7  docs/test-vectors/erc8004-settlement-replay/LICENSE

@@ -1114,3 +1114,44 @@ SR1–SR12 are in `SettlementReplayCheck`. SR3, SR4, SR10 and SR11 pass all eigh
 | SR21 | the pin assertion removed, and an asset in vector 03 cut to 37 hex digits | 2: `test_03_amount_mismatch`, `test_ours_only_acceptance_consumes` | `not 40 hex digits: .presentation.asset: 39 != 42` |
 | SR22 | the pin assertion removed, and an `authorizationId` added to vector 00's receipt | 1: `test_00_positive_control` | `receipt fields: 11 != 10` |
 | SR23 | an extra `zz-extra.json` in the vector folder | 1: `test_every_vector_in_the_folder_is_run` | `number of .json files in the folder: 9 != 8` |
+
+Run on 2026-12-15 again, after the corpus moved to the profile's commit `3811ced` (vector 08 and the authorization check): SR24–SR52, the same way, against the 14-test suite. SR1–SR23 above were run on the 8a979eb harness; SR24–SR52 cover the same ground and the authorization. Forge caught 28 of 29. SR48 (as SR20) survives forge, and the hygiene scan fails it.
+
+These pass all nine of the profile's vectors, and only `test_ours_*` catch them:
+- SR26 and SR27: the registry or the validator not compared;
+- SR34: the authorization checked before the receipt;
+- SR35: the expiry made exclusive;
+- SR36: the agent and asset checks swapped;
+- SR40: accepting does not consume the authorization. No vector accepts a receipt that names one.
+
+| Id | Deliberate breakage | Tests that failed | First failure | Hygiene scan |
+|---|---|---|---|---|
+| SR24 | `consumer` not compared | 2: `test_07_cross_consumer_replay`, `test_ours_check_order` | `07-cross-consumer-replay, settlementReplay: decision: accept != refuse` | passes |
+| SR25 | `chainId` not compared | 2: `test_05_chain_registry_mismatch`, `test_ours_check_order` | `05-chain-registry-mismatch, settlementReplay: reason: registry-mismatch != chain-mismatch` | passes |
+| SR26 | `registry` not compared | 1: `test_ours_check_order` | `assertion failed: validator-mismatch != registry-mismatch` | passes |
+| SR27 | `validator` not compared | 1: `test_ours_check_order` | `assertion failed: agent-mismatch != validator-mismatch` | passes |
+| SR28 | `agentId` not compared | 2: `test_06_agent_mismatch`, `test_ours_check_order` | `06-agent-mismatch, settlementReplay: decision: accept != refuse` | passes |
+| SR29 | `asset` not compared | 2: `test_02_asset_mismatch`, `test_ours_check_order` | `02-asset-mismatch, settlementReplay: decision: accept != refuse` | passes |
+| SR30 | `amount` not compared | 3: `test_03_amount_mismatch`, `test_ours_check_order`, `test_ours_only_acceptance_consumes` | `03-amount-mismatch, settlementReplay: decision: accept != refuse` | passes |
+| SR31 | the expiry not checked | 2: `test_04_expired`, `test_ours_check_order` | `04-expired, settlementReplay: decision: accept != refuse` | passes |
+| SR32 | the receipt's consumption not checked | 3: `test_01_double_consumption`, `test_ours_check_order`, `test_ours_only_acceptance_consumes` | `01-double-consumption, settlementReplay: decision: accept != refuse` | passes |
+| SR33 | the authorization's consumption not checked | 3: `test_08_same_authorization_different_receipt`, `test_ours_acceptance_consumes_the_authorization`, `test_ours_check_order` | `08-same-authorization-different-receipt, settlementReplay: decision: accept != refuse` | passes |
+| SR34 | the authorization checked before the receipt | 1: `test_ours_check_order` | `assertion failed: authorization-consumed != already-consumed` | passes |
+| SR35 | the expiry exclusive (`>=`) | 2: `test_ours_check_order`, `test_ours_expiry_is_inclusive` | `assertion failed: expired != already-consumed` | passes |
+| SR36 | the agent and asset checks swapped | 1: `test_ours_check_order` | `assertion failed: asset-mismatch != agent-mismatch` | passes |
+| SR37 | the registry checked before the chain | 2: `test_05_chain_registry_mismatch`, `test_ours_check_order` | `05-chain-registry-mismatch, settlementReplay: reason: registry-mismatch != chain-mismatch` | passes |
+| SR38 | `SettlementConsumer`: accepting does not consume the receipt | 10: `test_00_positive_control`, `test_02_asset_mismatch`, `test_03_amount_mismatch`, `test_04_expired`, `test_05_chain_registry_mismatch`, `test_06_agent_mismatch`, `test_07_cross_consumer_replay`, `test_08_same_authorization_different_receipt`, `test_ours_acceptance_consumes_the_authorization`, `test_ours_only_acceptance_consumes` | `00-positive-control, control: consumed afterwards: false != true` | passes |
+| SR39 | `SettlementConsumer`: a refusal consumes | 9: `test_02_asset_mismatch`, `test_03_amount_mismatch`, `test_04_expired`, `test_05_chain_registry_mismatch`, `test_06_agent_mismatch`, `test_07_cross_consumer_replay`, `test_08_same_authorization_different_receipt`, `test_ours_acceptance_consumes_the_authorization`, `test_ours_only_acceptance_consumes` | `02-asset-mismatch, settlementReplay: consumed afterwards: true != false` | passes |
+| SR40 | `SettlementConsumer`: accepting does not consume the authorization | 1: `test_ours_acceptance_consumes_the_authorization` | `authorization consumed` | passes |
+| SR41 | `SettlementConsumer`: the authorization ignored (the consumer as at 8a979eb) | 2: `test_08_same_authorization_different_receipt`, `test_ours_acceptance_consumes_the_authorization` | `08-same-authorization-different-receipt, settlementReplay: decision: accept != refuse` | passes |
+| SR42 | harness: the `control` column applies the profile | 8: `test_01_double_consumption`, `test_02_asset_mismatch`, `test_03_amount_mismatch`, `test_04_expired`, `test_05_chain_registry_mismatch`, `test_06_agent_mismatch`, `test_07_cross_consumer_replay`, `test_08_same_authorization_different_receipt` | `01-double-consumption, control: decision: refuse != accept` | passes |
+| SR43 | harness: the state not reverted between the columns | 9: `test_00_positive_control`, `test_01_double_consumption`, `test_02_asset_mismatch`, `test_03_amount_mismatch`, `test_04_expired`, `test_05_chain_registry_mismatch`, `test_06_agent_mismatch`, `test_07_cross_consumer_replay`, `test_08_same_authorization_different_receipt` | `00-positive-control, settlementReplay: decision: refuse != accept` | passes |
+| SR44 | harness: `consumedReceiptIds` not put in place | 1: `test_01_double_consumption` | `01-double-consumption, settlementReplay: decision: accept != refuse` | passes |
+| SR45 | harness: `consumedAuthorizationIds` not put in place | 1: `test_08_same_authorization_different_receipt` | `08-same-authorization-different-receipt, settlementReplay: decision: accept != refuse` | passes |
+| SR46 | harness: `reason` read with `vm.parseJsonString` (null becomes `"null"`) | 9: `test_00_positive_control`, `test_01_double_consumption`, `test_02_asset_mismatch`, `test_03_amount_mismatch`, `test_04_expired`, `test_05_chain_registry_mismatch`, `test_06_agent_mismatch`, `test_07_cross_consumer_replay`, `test_08_same_authorization_different_receipt` | `00-positive-control, control: reason:  != null` | passes |
+| SR47 | a space appended to vector 02 | 1: `test_02_asset_mismatch` | `the file's bytes are not those published at 3811ced: 0xf1d9… != 0x8ed9…` | fails (`FAIL pinned`) |
+| SR48 | the pin assertion removed, and a space appended to vector 02 | 0: **survives forge** | `—` | fails (`FAIL pinned`) |
+| SR49 | the pin assertion removed, and an asset in vector 03 cut to 37 hex digits | 2: `test_03_amount_mismatch`, `test_ours_only_acceptance_consumes` | `not 40 hex digits: .presentation.asset: 39 != 42` | fails (`FAIL pinned`) |
+| SR50 | the pin assertion removed, and a one-byte `authorizationId` added to vector 00 | 2: `test_00_positive_control`, `test_ours_check_order` | `not 64 hex digits: .receipt.authorizationId: 4 != 66` | fails (`FAIL pinned`) |
+| SR51 | the pin assertion removed, and an unknown field added to vector 08's `priorState` | 1: `test_08_same_authorization_different_receipt` | `priorState fields: 3 != 2` | fails (`FAIL pinned`) |
+| SR52 | an extra `zz-extra.json` in the vector folder | 1: `test_every_vector_in_the_folder_is_run` | `number of .json files in the folder: 10 != 9` | passes |
