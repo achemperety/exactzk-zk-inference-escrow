@@ -907,6 +907,12 @@ Run on 2026-11-25. `claimWithProof` now takes the request as the payer signed it
 
 As with BP5, LP5–LP7 make the gate and the signer disagree on every leaf, so `test_a_presenter_cannot_name_the_payout` passes on its own (every payee is refused, the committed one included); `testFuzz_a_presenter_cannot_name_the_payout`, which also requires the committed payee to open the leaf, fails on each.
 
+**Gas limits, 2026-12-28.** The gate's two gas tests were moved to contracts of their own, whose `setUp` does everything before the measured claim ([MEASUREMENTS.md](../MEASUREMENTS.md), Correction). LP16 shows their new limits fail; every behaviour test passes under it.
+
+| Id | Deliberate breakage | Tests that failed |
+|---|---|---|
+| LP16 | the claim writes a second storage slot | 2: `test_gas_claim_with_proof_first_claim_of_the_channel` (866,861 > 844,600), `test_gas_claim_with_proof_steady` (831,567 > 809,300) |
+
 ## The reference case (`scripts/reference_case.py`)
 
 Run on 2026-11-25 on the Mac, EZKL 23.0.5. Unmutated, the script exits 0: the commitment and all ten outputs equal the stored proof's. Each mutated file was restored byte for byte afterwards. The script is not run in CI, which does not install EZKL.
@@ -939,6 +945,8 @@ Run on 2026-11-25. 12 mutations of `RecordedProofPolicy.sol`, run with `--match-
 | HP11 | `recordCheck` writes a second storage slot | 1: `test_gas_record_check_then_capture_steady` (`recordCheck` 730,172 > 728,200) |
 | HP12 | the policy hook also reads the registry entry | 1: `test_gas_record_check_then_capture_steady` (capture 88,917 > 74,600) |
 | HP13 | the record event carries a zero `proofHash` (2026-12-06) | 2: `test_anyone_records_anyone_captures_and_the_output_is_in_the_record_event`, `test_the_key_can_be_rebuilt_from_the_log_alone` |
+
+**Re-run, 2026-12-28.** The gas test was split in two, so that each measured call is the first thing its test does ([MEASUREMENTS.md](../MEASUREMENTS.md), Correction). HP11 and HP12 were run again, and still fail only the pin they aim at: `test_gas_record_check_steady` (729,784 > 727,600) and `test_gas_capture_with_recorded_proof_steady` (91,546 > 77,000).
 
 ## Out of gas is never Invalid (`ProofCheck`, `Halo2EzklAdapterV2`; docs/known-issues/2026-11-out-of-gas-as-invalid.md)
 

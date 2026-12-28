@@ -56,10 +56,10 @@ The caller is not checked anywhere, and nothing stays with the gate after a clai
 
 | | Gas |
 |---|---:|
-| `claimWithProof`, the channel's first claim | 841,871 |
-| `claimWithProof`, steady (second batch on the channel) | 794,077 |
+| `claimWithProof`, the channel's first claim | 844,371 |
+| `claimWithProof`, steady (second batch on the channel) | 809,077 |
 
-Paying the payee in the claim cost 24,281 gas more than v0.2's claim, which left the funds with the gate for a separate payout, when both were measured on 2026-11-25. One proof per request costs about what a native one-transaction payment does (768,581 with USDC). The saving batching promises needs one proof over several lanes with several inclusions, which the prototype does not do.
+Paying the payee in the claim cost 26,781 gas more than v0.2's claim, which left the funds with the gate for a separate payout, both on the code of 2026-11-25. One proof per request costs about what a native one-transaction payment does (768,581 with USDC). The saving batching promises needs one proof over several lanes with several inclusions, which the prototype does not do.
 
 ## What the prototype found
 
@@ -89,3 +89,4 @@ Paying the payee in the claim cost 24,281 gas more than v0.2's claim, which left
 | v0.2 | 2026-11-25 | Proposal and prototype | @achemperety |
 | v0.3 | 2026-11-25 | Each request's leaf names its payee; the claim takes the signed leaf as one struct and has no payout argument; the gate pays `leaf.payee` in the claim, one unit per proof; presenting stays permissionless; payees not stored on chain, with the reason; one root per batch decided, the voucher extension recorded as rejected | @achemperety |
 | v0.4 | 2026-12-06 | ERC-8535 entries as of v3.2: the claim carries the presenter's adapter, target and gas. Figures re-measured | @achemperety |
+| v0.5 | 2026-12-28 | Gas figures corrected: measured with some accounts warm before ([MEASUREMENTS.md](../../../MEASUREMENTS.md)) | @achemperety |

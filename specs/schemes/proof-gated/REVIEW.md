@@ -59,14 +59,14 @@ Every requirement (MUST, MUST NOT, SHOULD, MAY) in the specification files, and 
 | C:18 | 0.01 USDC per inference; 52,650 parameters | `deployments/base-sepolia-quickstart.json` (`price` 10000, six decimals); `circuits/spike-mlp/MANIFEST.md` |
 | C:24 | 11 public inputs, 320 bytes of output | `circuits/spike-mlp/MANIFEST.md`; entry `outputSize` |
 | C:69, R:158, P:241–242 | 900,238 and 842,231 gas (policy route, USDC) | `test/ProofCapturePolicyGas.t.sol`, fork suite at block 62,638,490: 148,631 + 751,607 = 900,238; 842,231 |
-| C:69, B:60, R:159 | 794,077 gas per claim, steady (test token) | `ProofClaimGate.t.sol` `test_gas_claim_with_proof_steady` |
+| C:69, B:60, R:159 | 809,077 gas per claim, steady (test token) | `ProofClaimGate.t.sol` `test_gas_claim_with_proof_steady` |
 | C:69, B:62, R:154 | 768,581 gas | `test/SoloSettlementFork.t.sol` `test_fork_settle_steady`, fork at block 62,638,490 |
 | C:84 | model, settings, SRS SHA-256; `vkHash`; `targetCodeHash`; solc 0.8.20, 1 run; 53-byte trailer | `circuits/spike-mlp/MANIFEST.md`; `scripts/verify_entry.py`; `measurements/2026-11-24-verify-entry/` |
 | C:88 | 2^13 | `circuits/spike-mlp/MANIFEST.md` (`input_scale`, `param_scale` 13) |
 | P:49 | 32 bytes per status word | `src/ICapturePolicyStatus.sol` |
 | P:77 | 1 USDC; one hour; one second before the deadline | `test/AuthCaptureBase.sol` (`AMOUNT`, `CAPTURE_DEADLINE = T0 + 3600`); `test_a_refused_attempt_leaves_the_authorization_capturable` (`CAPTURE_DEADLINE - 1`) |
 | P:96 | 256 and 160 bits; 2^256; 2^128 | `ProofCapturePolicy.saltNonce` (full keccak256 word); the bounds follow from the hash's width under the random-function assumption stated with them |
-| P:209–213 | 727,324; 74,270; 85,116; 801,594; 812,440; +60,833 | `RecordedProofPolicy.t.sol` `test_gas_record_check_then_capture_steady` (test token; pins 727,600 and 74,500, mutations HP11, HP12) and `test_fork_gas_record_check_then_capture_steady` (USDC, fork at block 62,638,490, opt-in); 727,324 + 74,270 = 801,594; 727,324 + 85,116 = 812,440; 801,594 − 740,761 = 812,440 − 751,607 = 60,833 |
+| P:209–213 | 727,324; 76,770; 87,616; 804,094; 814,940; +63,333 | `RecordedProofPolicy.t.sol` `test_gas_record_check_steady` and `test_gas_capture_with_recorded_proof_steady` (test token; pins 727,600 and 77,000, mutations HP11, HP12), `test_fork_gas_record_check_steady` and `test_fork_gas_capture_with_recorded_proof_steady` (USDC, fork at block 62,638,490, opt-in); 727,324 + 76,770 = 804,094; 727,324 + 87,616 = 814,940; 804,094 − 740,761 = 814,940 − 751,607 = 63,333 |
 | P:212 | 740,761; 751,607 | As P:239–242 |
 | P:215 | 21,000; 22,100 | A transaction's base cost; a storage write from zero (20,000, EIP-2200 `SSTORE_SET_GAS`) with its cold slot access (2,100, EIP-2929) |
 | P:235 | block 62,638,490 | `FORK_BLOCK` of every fork figure in this list, and of every USDC row in `MEASUREMENTS.md` |
@@ -78,8 +78,8 @@ Every requirement (MUST, MUST NOT, SHOULD, MAY) in the specification files, and 
 | B:27, B:79 | `version` "0"; leaf tag "v1" | `test/experimental/batch-gate/ProofClaimGate.sol` |
 | B:49 | 21 tests; a fuzz test of 512 runs | `ProofClaimGate.t.sol`; `foundry.toml` (`fuzz.runs`) |
 | B:50, B:51 | four callers; seven other addresses | `test_any_caller_presenting_the_same_proof_pays_the_same_payee`; `test_a_presenter_cannot_name_the_payout` |
-| B:59 | 841,871 gas | `test_gas_claim_with_proof_first_claim_of_the_channel` |
-| B:62 | 24,281 gas more | 793,491 − 769,210 (`test_gas_claim_with_proof_steady` on 2026-11-25, at v0.3 and at v0.2's merge, `fd1ce61`); a dated difference, not re-measured |
+| B:59 | 844,371 gas | `test_gas_claim_with_proof_first_claim_of_the_channel` |
+| B:62 | 26,781 gas more | 808,491 − 781,710 (the steady claim at v0.3 and at v0.2's merge, `fd1ce61`, both re-measured on 2026-12-28 with every account cold); a difference between those two versions, not v3.2 |
 | B:68 | at least 20,000 gas per stored payee | A storage write from zero to non-zero (EIP-2200 `SSTORE_SET_GAS`), before the cold-access surcharge of EIP-2929 |
 | B:71 | 15 minutes | `x402BatchSettlement.MIN_WITHDRAW_DELAY` |
 | B:78 | 128 and 64 bytes | Leaf preimage: four 32-byte words; node preimage: two |
@@ -91,7 +91,7 @@ Every requirement (MUST, MUST NOT, SHOULD, MAY) in the specification files, and 
 | R:95 | 160 bits; 2^160; 2^80 | `src/AuthCaptureProofOperator.sol` `termsAuthorizer`; derivation in `docs/spec-notes.md` |
 | R:119, R:135 | chain id 84532 | `deployments/base-sepolia-v3.2.json` |
 | R:135–146 | addresses; minVerifyGas 645,000 and 712,000; ids; 766,226; 839,705; 860,315 gas | `deployments/base-sepolia-v3.2.json` (tag `v3.2.0-testnet`); the v3.0 figures: `measurements/2026-11-24-testnet/README.md` (tag `v3.0.0-testnet`) |
-| R:154–159 | 768,581; 841,733; 113,774; 71,109; 895,679; 837,569; 900,238; 842,231; 794,077; 841,871 | fork at block 62,638,490 where USDC: `test/SoloSettlementFork.t.sol` (`test_fork_settle_steady`; `test_fork_open_steady` 116,302 + `test_fork_release_steady` 725,431); `test/ChannelSettlementGas.t.sol` `test_gas_k8_steady` (910,190 / 8 = 113,773.75); `test/ChannelSettlementK16Gas.t.sol` `test_gas_k16_steady` (1,137,750 / 16, logged as 71,109); `test/AuthCaptureGas.t.sol`, `test/ProofCapturePolicyGas.t.sol` and `ProofClaimGate.t.sol` as above |
+| R:154–159 | 768,581; 841,733; 113,774; 71,109; 895,679; 837,569; 900,238; 842,231; 809,077; 844,371 | fork at block 62,638,490 where USDC: `test/SoloSettlementFork.t.sol` (`test_fork_settle_steady`; `test_fork_open_steady` 116,302 + `test_fork_release_steady` 725,431); `test/ChannelSettlementGas.t.sol` `test_gas_k8_steady` (910,190 / 8 = 113,773.75); `test/ChannelSettlementK16Gas.t.sol` `test_gas_k16_steady` (1,137,750 / 16, logged as 71,109); `test/AuthCaptureGas.t.sol`, `test/ProofCapturePolicyGas.t.sol` and `ProofClaimGate.t.sol` as above |
 
 ## Open points for the review
 

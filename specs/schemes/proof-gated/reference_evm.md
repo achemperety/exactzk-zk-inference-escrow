@@ -156,7 +156,7 @@ Local, Osaka schedule, real proofs, every account cold, steady unless marked. US
 | Native, channel: per request in a K=8 batch; K=16 | 113,774; 71,109 |
 | `auth-capture`, terms-authorizer operator: `authorize` + `captureWithProof`; `chargeWithProof`, USDC | 895,679; 837,569 |
 | `auth-capture`, proof policy: `authorize` + `captureWithPolicy`; `chargeWithPolicy`, USDC | 900,238; 842,231 |
-| `batch-settlement` gate (prototype): one claim, steady; the channel's first claim; test token, payee paid in the claim | 794,077; 841,871 |
+| `batch-settlement` gate (prototype): one claim, steady; the channel's first claim; test token, payee paid in the claim | 809,077; 844,371 |
 
 Of each solo-proof row, 577,544 is the generated verifier.
 
@@ -167,3 +167,4 @@ Of each solo-proof row, 577,544 is the generated verifier.
 | v0.1 | 2026-11-24 | The EVM binding of the dedicated-scheme draft | @achemperety |
 | v0.2 | 2026-11-25 | The reference implementation and gas baseline of the proof condition; the dedicated scheme's wire format removed | @achemperety |
 | v0.3 | 2026-12-06 | ERC-8535 entries as of v3.2: seven fields with a gas floor, no addresses; the presenter names adapter, target and gas; the v3.2 deployment; gas baseline re-measured | @achemperety |
+| v0.4 | 2026-12-28 | The claim gate's gas figures corrected: measured with some accounts warm before ([MEASUREMENTS.md](../../../MEASUREMENTS.md)) | @achemperety |

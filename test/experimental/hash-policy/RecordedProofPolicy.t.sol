@@ -385,8 +385,14 @@ abstract contract RecordedProofPolicyGasBase is RecordedProofPolicyBase, GasMete
         );
     }
 
-    function _twoSteps() internal returns (TxGas memory rec, TxGas memory cap) {
-        rec = _measure(
+    /// Runs in `setUp` where the capture is measured. In the capture's own test it would warm the policy's
+    /// account, which `vm.cool` does not undo.
+    function _record() internal {
+        rpol.recordCheck(soloId, address(adapterV4), SOLO, SOLO_VERIFY_GAS_V2, commitment, output, proof);
+    }
+
+    function _recordTx() internal returns (TxGas memory g) {
+        g = _measure(
             relayer,
             address(rpol),
             abi.encodeCall(
@@ -396,26 +402,39 @@ abstract contract RecordedProofPolicyGasBase is RecordedProofPolicyBase, GasMete
             _cold()
         );
         assertEq(rpol.recorded(_goodKey()), 1, "the measured call recorded");
-        cap = _measure(
-            relayer, address(rop), abi.encodeCall(rop.captureWithPolicy, (toCapture, _goodData(_auth(11)))), _cold()
-        );
+    }
+
+    function _captureTx() internal returns (TxGas memory g) {
+        bytes memory data = abi.encodeCall(rop.captureWithPolicy, (toCapture, _goodData(_auth(11))));
+        g = _measure(relayer, address(rop), data, _cold());
         assertEq(token.balanceOf(receiver), receiverBefore + AMOUNT, "the measured call paid");
     }
 }
 
-contract RecordedProofPolicyGasTest is RecordedProofPolicyGasBase {
+contract RecordedProofPolicyGasRecordTest is RecordedProofPolicyGasBase {
     function setUp() public override {
         super.setUp();
         _setUpPayments();
     }
 
-    function test_gas_record_check_then_capture_steady() public {
-        (TxGas memory rec, TxGas memory cap) = _twoSteps();
-        _log("recordCheck, a fresh record", rec);
-        _log("captureWithPolicy, hash-only policyData, steady", cap);
-        emit log_named_uint("recordCheck + captureWithPolicy", rec.total + cap.total);
-        assertLe(rec.total, 727_600, "pin: measured 727,324");
-        assertLe(cap.total, 74_500, "pin: measured 74,270");
+    function test_gas_record_check_steady() public {
+        TxGas memory g = _recordTx();
+        _log("recordCheck, a fresh record", g);
+        assertLe(g.total, 727_600, "pin: measured 727,324");
+    }
+}
+
+contract RecordedProofPolicyGasCaptureTest is RecordedProofPolicyGasBase {
+    function setUp() public override {
+        super.setUp();
+        _setUpPayments();
+        _record();
+    }
+
+    function test_gas_capture_with_recorded_proof_steady() public {
+        TxGas memory g = _captureTx();
+        _log("captureWithPolicy, hash-only policyData, steady", g);
+        assertLe(g.total, 77_000, "pin: measured 76,770");
     }
 }
 
@@ -423,10 +442,10 @@ contract RecordedProofPolicyGasTest is RecordedProofPolicyGasBase {
 ///
 ///     FORK_RPC_URL=https://sepolia.base.org FORK_BLOCK=62638490 \
 ///         forge test --match-path 'test/experimental/hash-policy/*.t.sol' -vv
-contract RecordedProofPolicyForkGasTest is RecordedProofPolicyGasBase {
+abstract contract RecordedProofPolicyForkGasBase is RecordedProofPolicyGasBase {
     bool internal forked;
 
-    function setUp() public override {
+    function setUp() public virtual override {
         string memory rpc = vm.envOr("FORK_RPC_URL", string(""));
         if (bytes(rpc).length == 0) return;
         uint256 blockNumber = vm.envOr("FORK_BLOCK", uint256(0));
@@ -443,12 +462,23 @@ contract RecordedProofPolicyForkGasTest is RecordedProofPolicyGasBase {
     function _fund(address to, uint256 amount) internal override {
         deal(TOKEN, to, token.balanceOf(to) + amount);
     }
+}
 
-    function test_fork_gas_record_check_then_capture_steady() public {
+contract RecordedProofPolicyForkGasRecordTest is RecordedProofPolicyForkGasBase {
+    function test_fork_gas_record_check_steady() public {
         if (!forked) vm.skip(true);
-        (TxGas memory rec, TxGas memory cap) = _twoSteps();
-        _log("USDC recordCheck, a fresh record", rec);
-        _log("USDC captureWithPolicy, hash-only policyData, steady", cap);
-        emit log_named_uint("USDC recordCheck + captureWithPolicy", rec.total + cap.total);
+        _log("USDC recordCheck, a fresh record", _recordTx());
+    }
+}
+
+contract RecordedProofPolicyForkGasCaptureTest is RecordedProofPolicyForkGasBase {
+    function setUp() public override {
+        super.setUp();
+        if (forked) _record();
+    }
+
+    function test_fork_gas_capture_with_recorded_proof_steady() public {
+        if (!forked) vm.skip(true);
+        _log("USDC captureWithPolicy, hash-only policyData, steady", _captureTx());
     }
 }

@@ -2,6 +2,23 @@
 
 Every gas figure of version 3, next to the previous version's figure for the same job where one exists. Re-run on the final code on 2026-11-24. Method, breakdowns and the tests behind each row are in the folders under `measurements/`. The testnet rows are receipts from Base Sepolia, each with its transaction hash in `measurements/2026-11-24-testnet/`.
 
+## Correction, 2026-12-28
+
+Some gas figures of the `batch-settlement` claim gate and of the two-step route's hash-only `captureWithPolicy` were too low. Their tests called some of the same contracts before the measured call: an earlier claim, the reads that build the voucher, or the `recordCheck` before the capture. That made those accounts warm. `vm.cool` does not make an account cold again once the same test has touched it, so the measured call paid 2,500 gas too little for each. The tests now do that work in `setUp`, a separate transaction, and every figure below is corrected in place. `forge test --isolate`, which runs each call as its own transaction, agrees within 24 gas.
+
+| Figure | Accounts warm | Was | Is |
+|---|---:|---:|---:|
+| Claim gate, steady: v3.2; v3.1; v3.0 | 6 | 794,077; 793,587; 793,491 | **809,077; 808,587; 808,491** |
+| Claim gate, the channel's first claim: v3.2; v3.0 | 1 | 841,871; 841,297 | **844,371; 843,797** |
+| Claim gate before it paid the payee in the claim (specification v0.2): steady; first claim | 5; 1 | 769,210; 797,428 | **781,710; 799,928** |
+| `captureWithPolicy`, hash-only, v3.2 and v3.0: test token; USDC | 1 | 74,270; 85,116 | **76,770; 87,616** |
+| `recordCheck` + `captureWithPolicy`, v3.2: test token; USDC | 1 | 801,594; 812,440 | **804,094; 814,940** |
+| The same, v3.0 | 1 | 802,158; 813,004 | **804,658; 815,504** |
+| Two steps against one, v3.2 | 1 | +60,833 | **+63,333** |
+| Paying the payee in the claim, against specification v0.2 | | +24,281 | **+26,781** |
+
+The differences between versions are unchanged. The other gas tests of v3.2, the USDC fork tests and the Groth16 prototype included, were compared with `--isolate` the same day: they agree within 90 gas, which is call data. No other figure changed.
+
 ## Version 3.2 (`v3.2.0-testnet`)
 
 Version 3.2 follows ERC-8535 as of pull request 2297 at `3400678a`. It was deployed on Base Sepolia on 2026-12-05 (`deployments/base-sepolia-v3.2.json`, [docs/deployment-notes.md](docs/deployment-notes.md)); the figures below are local. Registry entries hold code hashes only. Whoever presents a proof names live copies of the adapter and the verifier, and the gas for the adapter, at least the entry's `minVerifyGas`. The check passes the entry's `vkHash` to the adapter. The adapter is `Halo2EzklAdapterV4`, the ERC's reference adapter. Measured locally on 2026-12-05, with the method below, against `main` at `ac6007e` (v3.1's contracts) under the same tests. The figures are EVM gas, with a test token, every account cold, steady unless the row says otherwise. Not yet measured on the testnet.
@@ -25,7 +42,7 @@ What moves the figures:
 | `captureWithPolicy`, steady | 739,953 | **740,761** | +808 |
 | ERC-8183 `evaluate`, with the evaluator fee, steady | 769,173 | **769,612** | +439 |
 | ERC-8004 `respond`, 100 | 803,851 | **804,293** | +442 |
-| `batch-settlement` claim gate, one claim, steady | 793,587 | **794,077** | +490 |
+| `batch-settlement` claim gate, one claim, steady | 808,587 | **809,077** | +490 |
 | Two-step record: `recordCheck`, a fresh record | 727,978 | **727,324** | −654 |
 | The check on top of the verifier, solo, entry supplied | 17,539 | **18,087** | +548 |
 | The check on top of the verifier, solo, entry read by id | 28,430 | **26,687** | −1,743 |
@@ -55,7 +72,7 @@ Nothing else changed: the verifier's own figures are identical.
 | `authorize` + `captureWithProof`, USDC | 895,250 | **895,352** | local |
 | `authorize` + `captureWithPolicy`, USDC | 899,361 | **899,410** | local |
 | ERC-8183 `evaluate`, test token, steady | 769,085 | **769,173** | local |
-| `batch-settlement` claim gate, one claim, steady | 793,491 | **793,587** | local, test token |
+| `batch-settlement` claim gate, one claim, steady | 808,491 | **808,587** | local, test token |
 
 The rest of this file is unchanged: its figures are those of `v3.0.0-testnet`, measured on 2026-11-24. Under 3.1 the figures that verify a proof are higher by 49 to 137 gas in the rows above. On the testnet, where the receipts were broken down, execution is 93 to 113 higher. The rest is call data, which changes with the entry the transaction carries (the new adapter's address and allowance). Of the transactions that verify nothing, `open` is identical on the testnet and `openChannel` is 20 gas higher in execution, which was not broken down. The tests that pin figures were updated to the 3.1 code, as follows:
 
@@ -176,10 +193,10 @@ Steady unless marked. "Test token" and "USDC" as above.
 | x402 auth-capture: `chargeWithProof` | 812,420 | 836,981 | the same |
 | x402 auth-capture, proof policy: `authorize` + `captureWithPolicy` | 866,257 (126,385 + 739,872) | 899,361 (148,643 + 750,718) | `test/ProofCapturePolicyGas.t.sol` |
 | x402 auth-capture, proof policy: `chargeWithPolicy` | 816,774 | 841,355 | the same |
-| x402 auth-capture, proof policy, optional two-step route: `recordCheck` + `captureWithPolicy` | 802,158 (727,888 + 74,270) | 813,004 (727,888 + 85,116) | `test/experimental/hash-policy/RecordedProofPolicy.t.sol` |
-| x402 batch-settlement claim gate (PROTOTYPE): `claimWithProof`, payee paid in the claim, steady; the channel's first claim | 793,491; 841,297 | not measured | `test/experimental/batch-gate/ProofClaimGate.t.sol` |
+| x402 auth-capture, proof policy, optional two-step route: `recordCheck` + `captureWithPolicy` | 804,658 (727,888 + 76,770) | 815,504 (727,888 + 87,616) | `test/experimental/hash-policy/RecordedProofPolicy.t.sol` |
+| x402 batch-settlement claim gate (PROTOTYPE): `claimWithProof`, payee paid in the claim, steady; the channel's first claim | 808,491; 843,797 | not measured | `test/experimental/batch-gate/ProofClaimGate.t.sol` |
 
-The proof policy against the terms-authorizer operator, steady, test token: `captureWithPolicy` 739,872 = 21,000 + 72,280 call data + 646,592 execution; `captureWithProof` 735,804 = 21,000 + 71,696 + 643,108. The 4,068 difference is 584 of call data and 3,484 of execution: `policyData` is one ABI-encoded `bytes` argument decoded into memory, and the check is one more call, into the policy. `chargeWithPolicy` against `chargeWithProof`: 596 and 3,758, 4,354 in all. The gate's claim, test token: first 797,428 = 21,000 + 76,272 + 700,156; steady 769,210 = 21,000 + 75,760 + 672,450. Every account cold, as above; the gate's channel contract is x402's, built with this repository's compiler settings (`test/external/README.md`).
+The proof policy against the terms-authorizer operator, steady, test token: `captureWithPolicy` 739,872 = 21,000 + 72,280 call data + 646,592 execution; `captureWithProof` 735,804 = 21,000 + 71,696 + 643,108. The 4,068 difference is 584 of call data and 3,484 of execution: `policyData` is one ABI-encoded `bytes` argument decoded into memory, and the check is one more call, into the policy. `chargeWithPolicy` against `chargeWithProof`: 596 and 3,758, 4,354 in all. The gate's claim, test token: first 799,928 = 21,000 + 76,272 + 702,656; steady 781,710 = 21,000 + 75,760 + 684,950. Every account cold, as above; the gate's channel contract is x402's, built with this repository's compiler settings (`test/external/README.md`).
 
 The first-time rows of these transactions are in the measurement folders named. Of each `settle`, `release`, `evaluate` and `respond`, 577,544 is the generated solo verifier and 13,213 the rest of the proof check (registry, adapter, code-hash reads).
 

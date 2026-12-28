@@ -20,7 +20,7 @@ contract PullCollector {
 /// PROTOTYPE: the batch-settlement claim condition, against x402's own channel contract
 /// (`x402BatchSettlement`, copied unchanged from x402-foundation/x402, built here), with the real solo
 /// proof as the request a claim gates.
-contract ProofClaimGateTest is ProofCoreBase, GasMeter {
+abstract contract ProofClaimGateBase is ProofCoreBase, GasMeter {
     uint128 internal constant UNIT = 10_000; // 0.01 of a six-decimal token per request
     uint40 internal constant WITHDRAW_DELAY = 15 minutes;
 
@@ -46,7 +46,7 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
     address[] internal payees; // and each request's committed payee
     ProofClaimGate.RootTerms internal terms;
 
-    function setUp() public override {
+    function setUp() public virtual override {
         super.setUp();
         settlement = new x402BatchSettlement();
         gate = new ProofClaimGate(settlement, registry);
@@ -245,7 +245,9 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
         c = bytes.concat(data);
         c[index] = bytes1(uint8(c[index]) ^ 0x01);
     }
+}
 
+contract ProofClaimGateTest is ProofClaimGateBase {
     // ── (a) Anyone may present a proof; the committed payee is paid ─────────────────────────────
 
     function test_a_proof_presented_by_a_third_party_pays_the_committed_payee() public {
@@ -653,18 +655,29 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
             }
         }
     }
+}
 
-    // ── Gas ─────────────────────────────────────────────────────────────────────────────────────
+// ── Gas ─────────────────────────────────────────────────────────────────────────────────────────
 
-    function test_gas_claim_with_proof_first_claim_of_the_channel() public {
-        bytes memory data = abi.encodeCall(
-            gate.claimWithProof,
+/// Each measured claim is the first thing its test does. An earlier claim, and the calls that build the
+/// voucher, run in `setUp`, a separate transaction: in the test they would warm the accounts they touch,
+/// which `vm.cool` does not undo.
+abstract contract ProofClaimGateGasBase is ProofClaimGateBase {
+    bytes internal claimData;
+
+    function _claimData(x402BatchSettlement.VoucherClaim memory vc, Request memory q)
+        internal
+        view
+        returns (bytes memory)
+    {
+        return abi.encodeCall(
+            ProofClaimGate.claimWithProof,
             (
-                _voucher(config, 2 * UNIT, UNIT),
+                vc,
                 terms,
                 _rootSig(channelId, terms, payerKey),
-                _inclusion(1, solo, 1).leaf,
-                _inclusion(1, solo, 1).inc,
+                q.leaf,
+                q.inc,
                 soloEntry,
                 address(adapterV4),
                 SOLO,
@@ -673,46 +686,48 @@ contract ProofClaimGateTest is ProofCoreBase, GasMeter {
                 proof
             )
         );
+    }
+
+    function _claimTx() internal returns (TxGas memory) {
         address[] memory cold = new address[](7);
         (cold[0], cold[1], cold[2], cold[3], cold[4], cold[5], cold[6]) =
         (address(gate), address(settlement), address(registry), address(adapterV4), SOLO, payer, address(token));
-        TxGas memory g = _measure(stranger, address(gate), data, cold);
-        _log("ProofClaimGate.claimWithProof, the channel's first claim", g);
-        assertEq(_claimed(), UNIT, "the measured call claimed");
-        assertLe(g.total, 842_100, "pin: measured 841,871");
+        return _measure(stranger, address(gate), claimData, cold);
+    }
+}
+
+contract ProofClaimGateGasFirstTest is ProofClaimGateGasBase {
+    function setUp() public override {
+        super.setUp();
+        claimData = _claimData(_voucher(config, 2 * UNIT, UNIT), _inclusion(1, solo, 1));
     }
 
-    /// The channel's second claim, from a second signed batch: the channel's and the receiver's
-    /// totals are already non-zero.
-    function test_gas_claim_with_proof_steady() public {
+    function test_gas_claim_with_proof_first_claim_of_the_channel() public {
+        TxGas memory g = _claimTx();
+        _log("ProofClaimGate.claimWithProof, the channel's first claim", g);
+        assertEq(_claimed(), UNIT, "the measured call claimed");
+        assertLe(g.total, 844_600, "pin: measured 844,371");
+    }
+}
+
+/// The channel's second claim, from a second signed batch: the channel's and the receiver's
+/// totals are already non-zero.
+contract ProofClaimGateGasSteadyTest is ProofClaimGateGasBase {
+    function setUp() public override {
+        super.setUp();
         _claim(_voucher(config, 2 * UNIT, UNIT), _inclusion(1, solo, 1));
         delete batch;
         delete payees;
         _request(solo, payee);
         _request(keccak256("request 4"), payee0);
         _signTerms(UNIT);
-        bytes memory data = abi.encodeCall(
-            gate.claimWithProof,
-            (
-                _voucher(config, 2 * UNIT, 2 * UNIT),
-                terms,
-                _rootSig(channelId, terms, payerKey),
-                _inclusion(0, solo, 0).leaf,
-                _inclusion(0, solo, 0).inc,
-                soloEntry,
-                address(adapterV4),
-                SOLO,
-                SOLO_VERIFY_GAS_V2,
-                output,
-                proof
-            )
-        );
-        address[] memory cold = new address[](7);
-        (cold[0], cold[1], cold[2], cold[3], cold[4], cold[5], cold[6]) =
-        (address(gate), address(settlement), address(registry), address(adapterV4), SOLO, payer, address(token));
-        TxGas memory g = _measure(stranger, address(gate), data, cold);
+        claimData = _claimData(_voucher(config, 2 * UNIT, 2 * UNIT), _inclusion(0, solo, 0));
+    }
+
+    function test_gas_claim_with_proof_steady() public {
+        TxGas memory g = _claimTx();
         _log("ProofClaimGate.claimWithProof, steady", g);
         assertEq(_claimed(), 2 * UNIT, "the measured call claimed");
-        assertLe(g.total, 794_300, "pin: measured 794,077");
+        assertLe(g.total, 809_300, "pin: measured 809,077");
     }
 }

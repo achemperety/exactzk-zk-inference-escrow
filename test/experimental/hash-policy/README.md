@@ -15,15 +15,15 @@ A proof is valid or invalid only for its public inputs, so those must be in what
 
 ## Gas
 
-Real solo proof, Osaka schedule, x402's escrow built from source, every account cold, steady. `recordCheck` writes a fresh record; its slot is cleared before measuring, as for a payment with its own fresh input commitment. USDC is Circle's on a fork of Base Sepolia at block 62,638,490. The one-step figure is `test/ProofCapturePolicyGas.t.sol`, the same method.
+Real solo proof, Osaka schedule, x402's escrow built from source, every account cold, steady. `recordCheck` writes a fresh record; its slot is cleared before measuring, as for a payment with its own fresh input commitment. USDC is Circle's on a fork of Base Sepolia at block 62,638,490. The one-step figure is `test/ProofCapturePolicyGas.t.sol`, the same method. The capture's figures were corrected on 2026-12-28 ([MEASUREMENTS.md](../../../MEASUREMENTS.md)).
 
 | | Test token | USDC |
 |---|---:|---:|
 | `recordCheck`, a fresh record | 727,324 | 727,324 |
-| `captureWithPolicy`, hash-only `policyData` | 74,270 | 85,116 |
-| **Two steps** | **801,594** | **812,440** |
+| `captureWithPolicy`, hash-only `policyData` | 76,770 | 87,616 |
+| **Two steps** | **804,094** | **814,940** |
 | One step: `captureWithPolicy` | 740,761 | 751,607 |
-| Difference | +60,833 | +60,833 |
+| Difference | +63,333 | +63,333 |
 
 The difference is a second transaction (21,000), the new storage slot (22,100 with its cold access), the event carrying the output, the policy's cold storage read at capture, and the entry read from the registry inside `recordCheck`.
 
@@ -35,7 +35,7 @@ The difference is a second transaction (21,000), the new storage slot (22,100 wi
 
 ## Tests
 
-`RecordedProofPolicy.t.sol`: 11 behaviour tests, one gas test, and one opt-in USDC fork test. Mutations HP1–HP13 are in `test/MUTATIONS.md`; HP11 and HP12 guard the two gas pins.
+`RecordedProofPolicy.t.sol`: 11 behaviour tests, two gas tests, and two opt-in USDC fork tests. Mutations HP1–HP13 are in `test/MUTATIONS.md`; HP11 and HP12 guard the two gas pins.
 
     forge test --match-path 'test/experimental/hash-policy/*.t.sol' -vv
     FORK_RPC_URL=https://sepolia.base.org FORK_BLOCK=62638490 \

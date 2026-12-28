@@ -49,6 +49,8 @@ The first `settle` through the v3.1 contract is not comparable with v3.0's first
 | `batch-settlement` claim gate, one claim, steady, test token | 793,491 | 793,587 | `test/experimental/batch-gate/ProofClaimGate.t.sol` |
 | ERC-8183 `evaluate`, test token, steady | 769,085 | 769,173 | `test/StandardsGas.t.sol` |
 
+**Correction, 2026-12-28.** The claim gate row is 15,000 too low in both columns: six accounts were already warm when the claim was measured. Measured correctly it reads 808,491 and 808,587; the difference is unchanged. `MEASUREMENTS.md` gives the reason.
+
 The testnet figures differ from the local ones as in v3.0: by call data, and by 2,500 where the payer also sends the transaction (`measurements/2026-11-24-testnet/`). For example, 768,267 − 2,500 + 528 of call data = 766,295.
 
 ## The deployment itself

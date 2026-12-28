@@ -66,7 +66,7 @@ Example of properties 3, 4 and 5 together: a third party submits a tampered proo
 | What the client signs that binds the terms | `PaymentInfo.salt`, through a salt nonce derived from the terms | A root over the batch's input commitments and payees | The terms, as the payment's id |
 | Client | Must derive the salt nonce from the terms | Must sign the root | Proof-aware client |
 | Runs today | Through a `"custom"` operator fixed to the policy | As a prototype, locally | Deployed on a testnet |
-| Measured (local; [details](./reference_evm.md#gas-baseline)) | 900,238 gas for `authorize` + capture, 842,231 for a charge (USDC) | 794,077 gas per claim, steady, payee paid in the claim (test token) | 768,581 for one-transaction `settle` (USDC) |
+| Measured (local; [details](./reference_evm.md#gas-baseline)) | 900,238 gas for `authorize` + capture, 842,231 for a charge (USDC) | 809,077 gas per claim, steady, payee paid in the claim (test token) | 768,581 for one-transaction `settle` (USDC) |
 
 ## Model identity
 
@@ -116,3 +116,4 @@ Every binding of the condition to a host scheme on a network MUST specify:
 | v0.3 | 2026-11-25 | "Could not be checked never becomes `ProofInvalid`" moved to core property 1, the others renumbered; `batch-settlement` proposal: a payee in each request, one root per batch | @achemperety |
 | v0.4 | 2026-11-25 | Property 2 stated per route, one step and two steps; properties 4 and 6 and the host binding's check item read with the two-step route | @achemperety |
 | v0.5 | 2026-12-06 | ERC-8535 entries as of v3.2: property 8 gives the verifier the gas named for the check, at least its entry's floor; property 9's identifier commits to that floor. Figures re-measured | @achemperety |
+| v0.6 | 2026-12-28 | The claim gate's gas figure corrected: measured with some accounts warm before ([MEASUREMENTS.md](../../../MEASUREMENTS.md)) | @achemperety |

@@ -207,10 +207,10 @@ Measured as in [Gas](#gas), steady. `recordCheck` writes a fresh record, as for 
 | Transaction | Test token | USDC |
 |---|---:|---:|
 | `recordCheck`, a fresh record | 727,324 | 727,324 |
-| `captureWithPolicy`, `HashData` | 74,270 | 85,116 |
-| **Two steps** | **801,594** | **812,440** |
+| `captureWithPolicy`, `HashData` | 76,770 | 87,616 |
+| **Two steps** | **804,094** | **814,940** |
 | One step: `captureWithPolicy`, `ProofData` | 740,761 | 751,607 |
-| Difference | +60,833 | +60,833 |
+| Difference | +63,333 | +63,333 |
 
 Most of the difference is the second transaction's 21,000 and the new slot's 22,100, cold access included; the rest is the event carrying the output, the registry entry read inside `recordCheck`, and the policy's cold storage read at capture.
 
@@ -265,3 +265,4 @@ The reason-returning policy costs about 4,500 to 4,700 gas more per payment than
 | v0.2 | 2026-11-25 | First draft of the profile | @achemperety |
 | v0.3 | 2026-11-25 | Optional two-step route: a recorded check, opened by its key; one step stays the profile's route | @achemperety |
 | v0.4 | 2026-12-06 | ERC-8535 entries as of v3.2: `ProofData` and `recordCheck` carry the presenter's adapter, target and gas, and `GasBelowMinimum` is listed; the record's event carries `proofHash`. Figures re-measured | @achemperety |
+| v0.5 | 2026-12-28 | Two-step gas figures corrected: the capture was measured with some accounts warm before ([MEASUREMENTS.md](../../../MEASUREMENTS.md)) | @achemperety |
