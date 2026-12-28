@@ -4,6 +4,8 @@
 
 [`erc8505-erc8183-lapsed-after-delivery.json`](erc8505-erc8183-lapsed-after-delivery.json) is one test vector for ERC-8505 (Evaluated Work Records). It has the shape of that ERC's `assets/erc-8505/vectors.json`. It covers the case the ERC's own vectors cannot: an ERC-8183 job with a proof-checking evaluator. The provider delivered, nobody presented a proof, the job expired, and the client took the budget back.
 
+babyblueviper1 checked this vector and the deployment behind it independently: [issue #1](https://github.com/achemperety/exactzk-zk-inference-escrow/issues/1).
+
 ### The job
 
 Base Sepolia (chain id 84532), 2026-11-27 (UTC), blocks 64,281,262 to 64,283,748. Run by [`script/Vector8183Expired.s.sol`](../../script/Vector8183Expired.s.sol) at commit `c828a22` and tested by `test/Vector8183Expired.t.sol`. The addresses are in [`deployments/base-sepolia-erc8183-test.json`](../../deployments/base-sepolia-erc8183-test.json), a test-only deployment.

@@ -80,6 +80,15 @@ Gas under the Osaka schedule, version 3.1. "Testnet" figures are Base Sepolia re
 | Solo proof, canonical keys | 20.10 s, 1,393 MB | 2 vCPUs of an Intel Xeon Gold 5220R | `measurements/2026-11-24-prover/` |
 | Groth16 prototype `settle`, test token (EXPERIMENTAL: single-party setup; Poseidon2 commitment, not the same statement) | 372,965 gas | local | `measurements/experimental/groth16/` |
 
+## Independent checks
+
+Two parts of this repository have been checked by someone else, who published what they ran:
+
+- **ERC-8183 test deployment.** babyblueviper1 recomputed [its record](deployments/base-sepolia-erc8183-test.json) from public RPC reads (28 of 28 checks pass), rebuilt the job contract and its proxy from source (the creation inputs match byte for byte), and compared the logs in the [ERC-8505 test vector](docs/test-vectors/README.md) with their receipts: [issue #1](https://github.com/achemperety/exactzk-zk-inference-escrow/issues/1). This is a test-only deployment. It uses v3.1's evaluator but is not part of v3.1 or v3.2.
+- **SP1 adapter.** babyblueviper1 replayed it at commit `6e45134`: 19 of 19 tests pass, and for each of the four verifiers the largest share of gas left unspent below cost matches, at the same budget. Details and limits are in [adapters/sp1](adapters/sp1/README.md).
+
+Neither check is an audit.
+
 ## Known limitations
 
 In plain words:
