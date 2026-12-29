@@ -95,7 +95,7 @@ contract EvaluatorGasSteadyTest is StandardsGasBase {
         TxGas memory g = _measure(provider, address(evaluator), data, _cold8183());
         _log("forfeit, steady", g);
         assertEq(uint8(_status(submittedJob)), uint8(AgenticCommerce.JobStatus.Rejected), "the measured call rejected");
-        assertLe(g.total, 79_000, "pin: measured 78,779");
+        assertLe(g.total, 79_000, "pin: measured 78,811");
     }
 }
 

@@ -6,25 +6,34 @@
 From Forge's broadcast file it takes only the transaction hashes. Everything else is read from the
 chain through the given endpoint: each receipt (status, block, created address), the runtime code of
 every created contract, the verifier entries, the seeds and every link. Our contracts are compared
-with this checkout's build (`forge build` first; compiled without metadata, immutables zeroed on both
-sides); the two EZKL verifiers with the code hashes in circuits/spike-mlp/MANIFEST.md. The ERC-8004
-registries and x402's escrow are the ones script/DeployV32BaseSepolia.s.sol names. With --write it reads
+with a build of the sources at tag v3.2.0-testnet, not of this checkout: src/ has changed since
+(`ProofEvaluator8183.forfeit` stops at `expiredAt`), and the deployed contracts have not. The script
+takes the tag's files, and the OpenZeppelin commit the tag pins, from this clone into a temporary
+folder and builds them there (without metadata; immutables zeroed on both sides). The clone needs the
+tag (`git fetch --tags`) and the submodule. The two EZKL verifiers are compared with the code hashes in
+circuits/spike-mlp/MANIFEST.md; the ERC-8004 registries and x402's escrow are the ones
+script/DeployV32BaseSepolia.s.sol names; both files are read at the tag too. With --write it reads
 the record the script wrote when it broadcast, checks that every address and id in it is what the chain
 shows, and adds the commit, the blocks and the date; it changes nothing else in the file.
 
 The v3.0 and v3.1 deployments were checked by this script's earlier versions (tags v3.0.0-testnet and
 v3.1.0-testnet): their entries held addresses, which v3.2's do not.
 """
-import json, os, re, shutil, subprocess, sys
+import io, json, os, re, shutil, subprocess, sys, tarfile, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAST = shutil.which("cast") or os.path.expanduser("~/.foundry/bin/cast")
+FORGE = shutil.which("forge") or os.path.expanduser("~/.foundry/bin/forge")
+TAG = "v3.2.0-testnet"  # the deployed sources
+OZ = "lib/openzeppelin-contracts"  # the only library src/ imports
 SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc"
 SCRIPT = "script/DeployV32BaseSepolia.s.sol"
+MANIFEST = "circuits/spike-mlp/MANIFEST.md"
 # lanes, outputSize, minVerifyGas, adapterCodeHash, targetCodeHash, vkHash, emptyLane: no addresses.
 ENTRY = "entry(bytes32)((uint32,uint32,uint32,bytes32,bytes32,bytes32,bytes32))"
 OURS = ["VerifierRegistry", "Halo2EzklAdapterV4", "SoloSettlement", "ChannelSettlement",
         "ProofEvaluator8183", "ProofValidator8004", "AuthCaptureProofOperator"]
+BUILD = None  # the temporary folder holding the sources at TAG and their build
 failures = []
 
 
@@ -38,13 +47,35 @@ def check(ok, what):
         failures.append(what)
 
 
+def extract(repo, commit, paths, into):
+    tar = subprocess.run(["git", "-C", repo, "archive", commit, *paths], capture_output=True, check=True).stdout
+    with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+        t.extractall(into, filter="data")
+
+
+def build_tag(into):
+    """The sources at TAG, built in `into`."""
+    def git(*args):
+        return subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True).stdout.strip()
+
+    commit = git("rev-parse", "--verify", "--quiet", TAG + "^{commit}")
+    if not commit:
+        sys.exit(f"tag {TAG} is not in this clone: git fetch --tags")
+    extract(ROOT, commit, ["foundry.toml", "src", SCRIPT, MANIFEST], into)
+    oz = git("rev-parse", f"{commit}:{OZ}")
+    os.makedirs(os.path.join(into, OZ))
+    extract(os.path.join(ROOT, OZ), oz, ["contracts"], os.path.join(into, OZ))
+    subprocess.run([FORGE, "build", "--root", into, "src"], check=True, stdout=subprocess.DEVNULL)
+    print(f"built the sources of {TAG} ({commit[:7]}), OpenZeppelin at {oz[:7]}")
+
+
 def script_constant(name):
-    text = open(os.path.join(ROOT, SCRIPT)).read()
+    text = open(os.path.join(BUILD, SCRIPT)).read()
     return re.search(name + r"\s*[:=]\s*(0x[0-9a-fA-F]+)", text).group(1)
 
 
 def manifest_hashes():
-    text = open(os.path.join(ROOT, "circuits/spike-mlp/MANIFEST.md")).read()
+    text = open(os.path.join(BUILD, MANIFEST)).read()
     pinned = re.findall(r"as pinned \(what `EXTCODEHASH` returns\) \| `(0x[0-9a-f]{64})`", text)
     vk = re.findall(r"`keccak256\(vk\.key\)` \| `(0x[0-9a-f]{64})`", text)
     assert len(pinned) == 2 and len(vk) == 2
@@ -59,12 +90,19 @@ def zeroed(code, refs):
 
 
 def built(name):
-    art = json.load(open(os.path.join(ROOT, f"out/{name}.sol/{name}.json")))["deployedBytecode"]
+    art = json.load(open(os.path.join(BUILD, f"out/{name}.sol/{name}.json")))["deployedBytecode"]
     refs = [(r["start"], r["length"]) for rs in art.get("immutableReferences", {}).values() for r in rs]
     return bytes.fromhex(art["object"][2:]), refs
 
 
 def main():
+    global BUILD
+    with tempfile.TemporaryDirectory() as BUILD:
+        build_tag(BUILD)
+        run_checks()
+
+
+def run_checks():
     run_file, rpc = sys.argv[1], sys.argv[2]
     out = sys.argv[sys.argv.index("--write") + 1] if "--write" in sys.argv else None
     run = json.load(open(run_file))
@@ -93,7 +131,7 @@ def main():
         live = bytes.fromhex(cast("code", created[name], "--rpc-url", rpc, "--block", head)[2:])
         code, refs = built(name)
         same = len(live) == len(code) and zeroed(live, refs) == zeroed(code, refs)
-        check(same, f"{name} at {created[name]}: {len(live)} bytes, equal to this checkout's build ({len(refs)} immutable references zeroed)")
+        check(same, f"{name} at {created[name]}: {len(live)} bytes, equal to the build of {TAG} ({len(refs)} immutable references zeroed)")
 
     pins = manifest_hashes()
     ids = {"solo": script_constant("SOLO_ID"), "k8": script_constant("K8_ID")}

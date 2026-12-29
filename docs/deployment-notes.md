@@ -6,7 +6,7 @@ These notes record what the testnet deployment does and what it was checked agai
 
 **Version 3.2, 2026-12-05 (UTC), from commit `169a54c`, Base Sepolia blocks 67,852,912 to 67,852,972.** `script/DeployV32BaseSepolia.s.sol`, broadcast with `scripts/deploy.sh send`: 13 transactions, all successful, 16,929,033 gas (the dry run below simulated 16,964,753), 0.000101575 ETH including 0.00000000063 ETH of L1 data fees. It deployed ERC-8535's address-free `VerifierRegistry`, `Halo2EzklAdapterV4`, new copies of the two pinned verifiers, and new `SoloSettlement`, `ChannelSettlement`, `ProofEvaluator8183`, `ProofValidator8004` and `AuthCaptureProofOperator`. It registered the solo and K=8 entries and seeded both settlement contracts with one unit of USDC. The addresses, entries, ids and transaction hashes are in [deployments/base-sepolia-v3.2.json](../deployments/base-sepolia-v3.2.json). It supersedes v3.1; the v3.0 and v3.1 contracts stay on chain unchanged. Checked from the public endpoint only:
 
-- `scripts/check_deployment.py`: every check in the list below;
+- `scripts/check_deployment.py`: every check in the list below (since 2026-12-29 it builds the sources at `v3.2.0-testnet` itself);
 - the registry's and the adapter's code hashes equal the build of ERC-8535's assets at `3400678a`;
 - both `VerifierRegistered` events carry the entries of the record, and their ids, recomputed off-chain and by `computeId`, are ERC-8535's reference ids;
 - `scripts/verify_entry.py solo --from-vk` and `k8 --from-vk`: every check matches, including the verifier regenerated from the pinned key against the code of the deployed copy.
@@ -31,9 +31,11 @@ These notes record what the testnet deployment does and what it was checked agai
 
 The details, with the time of each verification, are in [deployments/base-sepolia-source-verification.json](../deployments/base-sepolia-source-verification.json) (`v3.2`).
 
+**`src/` has changed since, 2026-12-29.** `ProofEvaluator8183.forfeit` now reverts with `JobExpired` from the job's `expiredAt` on. The deployed v3.2 evaluator does not: a provider can forfeit after `expiredAt`, and the job ends Rejected instead of Expired; the client gets the whole budget back either way. The fix comes with the next deployment. To compare or verify anything of v3.2, use the sources at tag `v3.2.0-testnet`; a build of `main` gives another evaluator (5,594 bytes; 5,539 are deployed). The other six contracts of `src/` are unchanged. On 2026-12-29, at block 78,069,627, `scripts/check_deployment.py` found all seven equal to the tag's build.
+
 **2026-11-24, from commit `07d7e1c`, Base Sepolia blocks 62,968,700 to 62,968,830.** 13 transactions, all successful, 16,869,040 gas, 0.000101 ETH including L1 data fees. The addresses of our contracts and the two verifier ids are in [deployments/base-sepolia.json](../deployments/base-sepolia.json). The deployer is a testnet-only account and is not recorded in this repository. `07d7e1c` is the commit of the development repository the deployment was built from; at tag `v3.0.0-testnet` this repository's `src/` and `script/` are that commit's sources; later commits add `src/ICapturePolicyStatus.sol`, `src/PolicyCaptureOperator.sol`, `src/ProofCapturePolicy.sol` and `ProofCheck.checkOneInMemory`, none of them deployed. Version 3.1 supersedes this deployment (`deployments/base-sepolia-v3.1.json`, and the section at the end of these notes). It was deployed from `e1beaa7`, except `ProofValidator8004`. That contract is deployed in a second step, after the commit that adds `docs/erc8004-request-hash-note.md` and edits its comments is on `main`. The contracts are compiled without a metadata hash (`cbor_metadata = false` in `foundry.toml`), so an explorer can report a code match but not an exact one. Verified 2026-11-24: on Sourcify, all seven contracts match on creation and runtime code, and the two verifiers, deployed as raw runtime bytes, on runtime code; on Blockscout, the seven contracts are verified (partially).
 
-`python3 scripts/check_deployment.py <Forge's broadcast file> https://sepolia.base.org` reads every receipt and contract back from the chain and found everything as intended:
+`python3 scripts/check_deployment.py <Forge's broadcast file> https://sepolia.base.org`, for this deployment the script at tag `v3.0.0-testnet`, reads every receipt and contract back from the chain and found everything as intended:
 
 - every transaction succeeded;
 - each of our contracts equals that commit's build, apart from its immutable values;
@@ -52,13 +54,13 @@ The quickstart's payee, a separate testnet-only account, is in `deployments/base
 
 - Sourcify's 14 source files equal this repository's at tag `v3.0.0-testnet`. At `main` (`fd1ce61`), 13 are equal and `src/ProofCheck.sol` differs only by `checkOneInMemory`, a function added for the policy profile that the evaluator does not use.
 - Its settings are this repository's `foundry.toml`: solc 0.8.28, via IR, optimizer at 1,000,000 runs, EVM `prague`, no metadata.
-- The runtime code built from `main` equals the code on chain (`cast code`, 5,463 bytes) outside the evaluator's two immutable slots, which hold the registry's address.
+- The runtime code built from that `main` equals the code on chain (`cast code`, 5,463 bytes) outside the evaluator's two immutable slots, which hold the registry's address.
 
 The other contracts of the deployment were not looked up on Sourcify.
 
 ## How to deploy
 
-`script/DeployV32BaseSepolia.s.sol` performs the order below for version 3.2; the holder of the deployer keystore runs it through `scripts/deploy.sh`:
+`script/DeployV32BaseSepolia.s.sol` performs the order below for version 3.2; the holder of the deployer keystore runs it through `scripts/deploy.sh`. v3.2 is deployed, and its sources are at tag `v3.2.0-testnet`: `dry` and `send` refuse to run where `src/` or `lib/` differ from the tag. The next deployment needs a script, a record and a tag of its own.
 
 ```
 bash scripts/deploy.sh balances   # the deployer's ETH and USDC

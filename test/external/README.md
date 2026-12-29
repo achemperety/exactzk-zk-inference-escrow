@@ -32,7 +32,9 @@ Every test in `test/ProofEvaluator8183.t.sol` and every evaluator row of `test/S
 | 10 | Implementations SHOULD bound hook gas and SHOULD support ERC-2771 | Hooks get all remaining gas; `msg.sender` throughout | Not the evaluator |
 | 11 | `createJob` reverts if `expiredAt` is not in the future | Requires more than 5 minutes ahead; `fund` also reverts at or after `expiredAt` | Not the evaluator |
 
-Neither the text nor the code stops `complete` at or after `expiredAt`, when `claimRefund` opens. The evaluator does: it refuses a proof from `expiredAt` on, so completion and refund are never both available.
+Neither the text nor the code stops `complete` or `reject` at or after `expiredAt`, when `claimRefund` opens. The evaluator does: from `expiredAt` on it refuses a proof, so completion and refund are never both available, and a forfeit, so the provider cannot choose Rejected over Expired.
+
+`judge-protocol/` holds ten checks of an ERC-8183 evaluator by vijaygopalbalasa, run against this job contract and our evaluator ([judge-protocol/README.md](judge-protocol/README.md)).
 
 ## ERC-8004: the Identity and Validation registries
 

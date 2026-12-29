@@ -49,6 +49,10 @@ interface ICollectorLink {
 /// ids and entries. Forge runs the script before it sends anything, so the file is written from that
 /// run; transaction hashes, blocks and gas are in broadcast/DeployV32BaseSepolia.s.sol/84532/run-latest.json.
 /// `DEPLOY_COMMIT` (set by scripts/deploy.sh) is recorded as the commit.
+///
+/// v3.2 was deployed on 2026-12-05 from the sources at tag v3.2.0-testnet. src/ has changed since
+/// (`ProofEvaluator8183.forfeit` stops at `expiredAt`), so from a later commit this script no longer
+/// builds v3.2's evaluator, and scripts/deploy.sh refuses to run it there.
 contract DeployV32BaseSepolia is Script {
     /// What the deployment relies on that is not ours. `run` stops if the chain disagrees.
     struct Expected {

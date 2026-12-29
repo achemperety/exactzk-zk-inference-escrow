@@ -80,6 +80,9 @@ hash 00103fb36b2b75118713c60142584e6411b85c721103eb00654aa3421d9305da  # SHA-256
 hash 4f48f573cf5e05c70170b53a3cb95755e76ce40c8f1f8d3d339b95c289e5e8d8  # SHA-256 of test/external/erc8183/AgenticCommerce.sol, copied from that ERC
 hash 42ef0aac79f45d66a1f842d280dcaee69900e7d71b4d79add6cddf65ca220b98  # SHA-256 of test/external/x402/src/x402BatchSettlement.sol, copied unchanged from x402-foundation/x402 d7d0a435
 hash 01a18a728c0bb9a814e7287a57fe597b755bfe2e6478f9eb1c70a05489656925  # SHA-256 of test/external/x402/src/interfaces/IDepositCollector.sol, the same
+hash bc64d11beefa7a64dadb0a1b41b5498d33d49e9d5c0c0c2a7ff8cf3ec78e1e63  # SHA-256 of ERC8183EvaluatorProfile.sol at vijaygopalbalasa/judge-protocol 4f427fb (test/external/judge-protocol/, two import paths changed there)
+hash 42b235e19a39ed11cb93511e1a1766a0e5c8edec927d69028cf26ac2fb4b6b7d  # SHA-256 of test/external/judge-protocol/MockUSDC.sol, copied unchanged from there
+hash a056f22b3623aa8aeb682f0e3dc31d378696884dc96259d9c369ad6c4bba9c68  # SHA-256 of test/external/judge-protocol/LICENSE, the same
 hash 18c8ca8c88493b46e54d000c96eaf7470d1f9dbfe55493fd7fa923bae543ff75  # SHA-256 of IdentityRegistryUpgradeable.sol at erc-8004-contracts b9e466c
 hash 26b1ebb8718abfeba1f12d51201f2adcf6c02f5bde79902532bd2d8fc3657882  # SHA-256 of ValidationRegistryUpgradeable.sol at erc-8004-contracts b9e466c
 hash 9d3b152b88733e61f40ae2de775f7448001b73d9165f23ee8bbe5dd88cd042aa  # SHA-256 of HardhatMinimalUUPS.sol at erc-8004-contracts b9e466c

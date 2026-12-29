@@ -304,6 +304,53 @@ contract ProofEvaluator8183Test is StandardsBase {
         _evaluate(jobId, output, proof);
     }
 
+    // ── Acceptance: no forfeit at or after expiredAt ────────────────────────────────────────────
+
+    function test_forfeit_one_second_before_expiry_rejects_the_job() public {
+        uint256 funded = _fundedJob();
+        uint256 submitted = _submittedJob();
+        vm.warp(EXPIRED_AT - 1);
+        vm.prank(provider);
+        evaluator.forfeit(address(acp), funded);
+        vm.prank(provider);
+        evaluator.forfeit(address(acp), submitted);
+        _assertJob(funded, AgenticCommerce.JobStatus.Rejected);
+        _assertJob(submitted, AgenticCommerce.JobStatus.Rejected);
+        assertEq(token.balanceOf(client), 10 * BUDGET, "client refunded");
+    }
+
+    function test_forfeit_of_a_funded_job_from_expiry_on_reverts_and_the_job_expires() public {
+        _assertForfeitClosesAtExpiry(_fundedJob(), AgenticCommerce.JobStatus.Funded);
+    }
+
+    function test_forfeit_of_a_submitted_job_from_expiry_on_reverts_and_the_job_expires() public {
+        _assertForfeitClosesAtExpiry(_submittedJob(), AgenticCommerce.JobStatus.Submitted);
+    }
+
+    /// At `expiredAt` and later the provider cannot end the job; `claimRefund` then ends it as
+    /// Expired, with the whole budget back at the client.
+    function _assertForfeitClosesAtExpiry(uint256 jobId, AgenticCommerce.JobStatus status) internal {
+        uint256[3] memory times = [EXPIRED_AT, EXPIRED_AT + 1, EXPIRED_AT + 30 days];
+        for (uint256 i = 0; i < times.length; i++) {
+            vm.warp(times[i]);
+            vm.prank(provider);
+            vm.expectRevert(abi.encodeWithSelector(ProofEvaluator8183.JobExpired.selector, EXPIRED_AT));
+            evaluator.forfeit(address(acp), jobId);
+            vm.prank(stranger);
+            vm.expectRevert(ProofEvaluator8183.NotProvider.selector); // who is calling is checked first
+            evaluator.forfeit(address(acp), jobId);
+            _assertJob(jobId, status);
+            assertEq(token.balanceOf(address(acp)), BUDGET, "escrow untouched");
+        }
+
+        vm.prank(stranger);
+        acp.claimRefund(jobId);
+        _assertJob(jobId, AgenticCommerce.JobStatus.Expired);
+        assertEq(token.balanceOf(client), 10 * BUDGET, "client: the whole budget back");
+        assertEq(token.balanceOf(provider), 0, "provider unpaid");
+        assertEq(token.balanceOf(address(acp)), 0, "escrow emptied");
+    }
+
     // ── Acceptance: terms are set once, by the client, while the job is Open ────────────────────
 
     function test_terms_are_set_by_the_client_and_readable() public {

@@ -22,8 +22,9 @@ import {ProofCheck, ProofStatus} from "./ProofCheck.sol";
 ///   evaluator; it ends completed, forfeited by the provider, or expired.
 /// - A proof that does not verify, or a verifier that cannot be run, reverts and changes nothing.
 ///   Anyone can submit a bad proof, so a bad proof must not be able to end a job.
-/// - A proof is refused at and after `expiredAt`, when the job contract starts accepting
-///   `claimRefund`, so completion and refund can never both be available.
+/// - A proof and a forfeit are both refused at and after `expiredAt`, when the job contract starts
+///   accepting `claimRefund`: from then on the job can only expire. Completion and refund can never
+///   both be available, and the provider cannot choose Rejected over Expired.
 /// - The reference job contract may pay its evaluator a fee on completion. Whatever this contract
 ///   receives during `complete` goes to the job's provider in the same call: the contract keeps no
 ///   job's funds, has no owner and charges nothing.
@@ -135,10 +136,13 @@ contract ProofEvaluator8183 {
     }
 
     /// @notice The provider gives the job up: the job contract rejects it and refunds the client.
-    /// Only the job's provider. The job contract accepts this while the job is Funded or Submitted.
+    /// Only the job's provider, and only before `expiredAt`: from then on it reverts with `JobExpired`,
+    /// and `claimRefund` ends the job as Expired. The job contract accepts this while the job is Funded
+    /// or Submitted.
     function forfeit(address acp, uint256 jobId) external {
         IAgenticCommerce.Job memory job = IAgenticCommerce(acp).getJob(jobId);
         if (msg.sender != job.provider) revert NotProvider();
+        if (block.timestamp >= job.expiredAt) revert JobExpired(job.expiredAt);
         IAgenticCommerce(acp).reject(jobId, FORFEITED, "");
         emit Forfeited(acp, jobId);
     }

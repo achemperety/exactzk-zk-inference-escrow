@@ -186,7 +186,8 @@ Steady unless marked. "Test token" and "USDC" as above.
 | `sweepExpiredHold` | 48,090 | 58,936 | the same |
 | `waive`, open channel; held channel | 39,088; 57,107 | 39,076; 67,929 | the same |
 | Solo `refund` | 46,605 | 57,451 | `test/SoloSettlementGas.t.sol`, `test/SoloSettlementFork.t.sol` |
-| ERC-8183 `setTerms`; `forfeit`, steady | 97,317; 78,840 | | `test/StandardsGas.t.sol` |
+| ERC-8183 `setTerms`, steady | 97,317 | | `test/StandardsGas.t.sol` |
+| ERC-8183 `forfeit`, steady: `src/` since 2026-12-29, refused from `expiredAt` on (not deployed); v3.2; v3.0 | **78,811**; 78,779; 78,840 | | the same |
 | ERC-8183 `evaluate`, steady, evaluator fee forwarded; without a fee | 769,085; 760,498 | | the same |
 | ERC-8004 `respond`: first answer, 100; first answer, 0; answered before | 803,767; 783,939; 724,184 | | the same |
 | x402 auth-capture: `authorize` + `captureWithProof` | 862,189 | 895,250 | `test/AuthCaptureGas.t.sol` |

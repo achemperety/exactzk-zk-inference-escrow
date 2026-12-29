@@ -510,6 +510,16 @@ Every mutation made at least one test fail, and every one of the 56 new tests fa
 
 RG1–RG5 break `ValidationRegistryUpgradeable.sol` and RG6 `IdentityRegistryUpgradeable.sol`, at the pinned commit. RG5 is the property behind "the summary is never pulled down by could-not-check or no-answer": a registry that counted unanswered requests fails four tests.
 
+### The forfeit deadline (`src/ProofEvaluator8183.sol`)
+
+Run on 2026-12-29, when `forfeit` got its `expiredAt` check. Each mutation was run with the full suite in a copy of the tree. All 3 were caught. `test_deadline_aLateNoIsRefused` is one of vijaygopalbalasa's ten evaluator checks (`test/external/judge-protocol/`, run by `test/ProofEvaluator8183Profile.t.sol`). EV29 is `forfeit` as deployed in v3.2: under it the other nine checks pass, the result their author reports for the deployed contract.
+
+| Id | Deliberate breakage | Tests that failed |
+|---|---|---|
+| EV29 | forfeit: no expiry check (v3.2) | 3: `test_deadline_aLateNoIsRefused` (`a no settled the job after the refund had opened: 4 != 2`), `test_forfeit_of_a_funded_job_from_expiry_on_reverts_and_the_job_expires`, `test_forfeit_of_a_submitted_job_from_expiry_on_reverts_and_the_job_expires` |
+| EV30 | forfeit: accepted at `expiredAt` (`>` instead of `>=`) | the same 3 |
+| EV31 | forfeit: the expiry checked before the caller | 2: `test_forfeit_of_a_funded_job_from_expiry_on_reverts_and_the_job_expires`, `test_forfeit_of_a_submitted_job_from_expiry_on_reverts_and_the_job_expires` (`JobExpired` instead of `NotProvider`) |
+
 ## x402: the auth-capture operator, the ERC-8004 finding, the server and clients
 
 Run on 2026-11-24. The x402 work adds 26 tests that run in CI: 15 in `AuthCaptureProofOperator.t.sol`, 2 in `AuthCaptureSaltBinding.t.sol`, 5 in `AuthCaptureGas.t.sol` and 4 in `ERC8004RequestHashFinding.t.sol`. Six more are opt-in: 3 USDC fork tests in `AuthCaptureGas.t.sol`, and 3 in `AuthCaptureStockClient.t.sol`, which replay a payment signed by x402's own client and skip when the end-to-end run has not written it. With the 314 earlier tests the CI suite is 340 tests, all passing on the clean tree. The end-to-end run in `x402/` (`run_e2e.sh`, ten scenarios) is a test too.

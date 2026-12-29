@@ -20,12 +20,14 @@ A first version of these tests read 2,500 gas low on every row. They read each p
 | `evaluate`: completed, evaluator fee (5 %) passed on, steady | 769,085 |
 | `evaluate`: completed, no evaluator fee, steady | 760,498 |
 | `evaluate`: completed, evaluator fee passed on, provider's first payment, last job held | 781,385 |
-| `forfeit`, steady | 78,840 |
+| `forfeit`, steady (since 2026-12-29: 78,811, below) | 78,840 |
 | `respond`: first answer to a request, 100 | 803,767 |
 | `respond`: first answer to a request, 0 | 783,939 |
 | `respond`: a request answered before, 100 again | 724,184 |
 
 The first-payment `evaluate` costs 17,100 more execution than steady (the provider's balance goes from zero) and gets 4,800 more refund (the job contract's balance returns to zero): 769,085 + 17,100 − 4,800 = 781,385.
+
+**`forfeit`, re-measured on 2026-12-29: 78,811.** The evaluator in `src/` now refuses a forfeit from the job's `expiredAt` on. That check costs 32 gas: the same test gives 78,779 for v3.2's evaluator, the deployed one. The other evaluator transactions cost what they cost in v3.2, to the gas. 78,840, here and in the breakdown below, is v3.0's figure.
 
 ## Where the gas goes
 
